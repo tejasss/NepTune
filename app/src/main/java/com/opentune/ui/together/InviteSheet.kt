@@ -201,10 +201,10 @@ internal fun readBack(qr: QrModules, scale: Int = 4, quiet: Int = 4): String? {
 
 /** Opens the share sheet with the room's link and code. */
 internal fun shareRoom(context: Context, code: RoomCode, channel: String? = null) {
-    // The web link is the one other apps make tappable; the app's own carries the channel's name.
+    // Only the web link: other apps don't make opentune:// ones tappable.
     val text = if (channel != null) com.opentune.i18n.Tr.f(
-        "Listen with me in {0} on NepTune. Channel code: {1}\n{2}\n{3}",
-        channel.ifBlank { com.opentune.i18n.Tr.t("our channel") }, code.pretty, code.link, com.opentune.data.together.Channels.link(code, channel),
+        "Listen with me in {0} on NepTune. Channel code: {1}\n{2}",
+        channel.ifBlank { com.opentune.i18n.Tr.t("our channel") }, code.pretty, com.opentune.data.together.Channels.link(code, channel),
     ) else com.opentune.i18n.Tr.f("Listen with me on NepTune. Room code: {0}\n{1}", code.pretty, code.link)
     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Invite to your room"))
 }

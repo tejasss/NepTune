@@ -16,6 +16,9 @@ with sync_playwright() as p:
         assert page.locator('#open').get_attribute('href') == 'intent://together/K7QXM2PA9DTE#Intent;scheme=opentune;package=com.opentune;end'
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.screenshot(path=str(reports / f'room-invite-{width}.png'))
+    page.goto(url + '#code=K7QXM2PA9DTE&channel=Night+%26+day%23%3B')
+    page.reload()
+    assert page.locator('#open').get_attribute('href') == 'intent://together/K7QXM2PA9DTE?channel=Night%20%26%20day%23%3B#Intent;scheme=opentune;package=com.opentune;end'
     for fragment in ('', '#code=invalid', '#code=K7QXM2PA9DTEAAAA', '#code=%3Cscript%3E'):
         page.goto(url + fragment)
         page.reload()

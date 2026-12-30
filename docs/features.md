@@ -179,8 +179,8 @@ Everything NepTune does, in detail. The short version is in the [README](../READ
   itself. Rooms run over public Nostr relays with
   no account or server: messages are encrypted with a key from the room
   code and sent as ephemeral events that relays don't keep. Invites open
-  with an `opentune://together/<code>` link or by typing the code; a
-  channel's link adds its name, `?channel=<name>`.
+  with a `https://tejasss.github.io/NepTune/together/#code=<code>` link or
+  by typing the code; a channel's link adds its name, `&channel=<name>`.
 - **Picks up where you left off.** The queue, song and position come back
   at launch, paused, without fetching anything until you press play.
 - **Home-screen widget.** Cover, title and artist, with previous,

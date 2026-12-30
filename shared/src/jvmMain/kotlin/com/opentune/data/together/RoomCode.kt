@@ -58,7 +58,7 @@ class RoomCode private constructor(val raw: String) {
             val candidate = when {
                 uri?.scheme.equals("opentune", ignoreCase = true) && uri?.host == "together" -> uri.path.trim('/')
                 uri?.scheme == "https" && uri.host == "tejasss.github.io" && uri.path.trimEnd('/') == "/NepTune/together" ->
-                    uri.fragment?.takeIf { it.startsWith("code=") }?.removePrefix("code=") ?: return null
+                    uri.rawFragment?.takeIf { it.startsWith("code=") }?.removePrefix("code=")?.substringBefore('&') ?: return null
                 uri?.scheme != null -> return null
                 else -> value
             }

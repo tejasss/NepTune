@@ -186,12 +186,21 @@ class ChannelTest {
 
     @Test fun aLinkCarriesTheNameAndStillOpensAsARoomElsewhere() {
         val link = Channels.link(code, "Night & day")
-        assertEquals("opentune://together/${code.raw}?channel=Night+%26+day", link)
+        assertEquals("https://tejasss.github.io/NepTune/together/#code=${code.raw}&channel=Night+%26+day", link)
         assertEquals(code, RoomCode.find("Join us\n$link"))
         assertEquals("Night & day", Channels.nameIn("Join us\n$link"))
+        assertEquals(code, RoomCode.parse(link))
+        listOf("Test", "Mr. A.", "रात की धुन", "a=b#c?d").forEach {
+            val named = Channels.link(code, it)
+            assertEquals(it, code, RoomCode.find("Join us\n$named"))
+            assertEquals(it, Channels.nameIn("Join us\n$named"))
+        }
+        // The form older versions share, and the website's button opens the app with.
+        assertEquals("Night & day", Channels.nameIn("${code.appLink}?channel=Night%20%26%20day"))
         assertNull(Channels.nameIn(code.appLink))
+        assertNull(Channels.nameIn(code.link))
         assertNull(Channels.nameIn("https://example.com/?channel=x"))
-        assertEquals(code.appLink, Channels.link(code, ""))
+        assertEquals(code.link, Channels.link(code, ""))
     }
 
     @Test fun pinnedChannelsStayAndRecentOnesMakeRoom() {

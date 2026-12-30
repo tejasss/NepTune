@@ -97,13 +97,17 @@ object Channels {
         }
     }
 
-    /** A link that opens the channel, carrying its name. Whoever has it needs no passphrase: the code is the way in. */
+    /**
+     * A web link that opens the channel, carrying its name. Whoever has it needs no passphrase: the code is the way in.
+     * The name stays in the fragment with the code, so the website's server never sees it. A full stop is
+     * escaped too: chats leave one at the end out of what they make tappable.
+     */
     fun link(code: RoomCode, name: String): String =
-        code.appLink + if (name.isBlank()) "" else "?channel=" + URLEncoder.encode(tidy(name), "UTF-8")
+        code.link + if (name.isBlank()) "" else "&channel=" + URLEncoder.encode(tidy(name), "UTF-8").replace(".", "%2E")
 
-    /** The channel's name from a [link] in [text], or null. */
+    /** The channel's name from a [link] in [text], or from the app's own form of it (opentune://…?channel=), or null. */
     fun nameIn(text: String?): String? {
-        val raw = Regex("""opentune://together/[^\s?]+\?channel=([^\s&#]+)""", RegexOption.IGNORE_CASE).find(text ?: return null)?.groupValues?.get(1) ?: return null
+        val raw = Regex("""(?:https://tejasss\.github\.io/NepTune/together/?#code=[^\s&]+&|opentune://together/[^\s?]+\?)channel=([^\s&#]+)""", RegexOption.IGNORE_CASE).find(text ?: return null)?.groupValues?.get(1) ?: return null
         return runCatching { tidy(URLDecoder.decode(raw, "UTF-8")) }.getOrNull()?.ifBlank { null }
     }
 
