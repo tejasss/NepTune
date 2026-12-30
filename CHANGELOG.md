@@ -10,6 +10,12 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
 
 ## [Unreleased]
 
+- NepTune has a new home on GitHub: updates and links now come from there.
+- No usage counting: the app no longer reports installs or plays.
+- Home, links and audio sources no longer depend on a remote server.
+- Add-ons come only from the links you add yourself.
+- Signed with a new key: uninstall an older copy before installing this one.
+
 ## [1.8.0] - 2026-12-30
 
 - Listen together sounds better: every phone plays its own stream, untouched.
