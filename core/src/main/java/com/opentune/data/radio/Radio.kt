@@ -18,6 +18,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -355,6 +356,16 @@ object Radio {
                 longitude = o.dbl("geo_long"),
             )
         }.distinctBy { it.uuid }
+    }
+
+    fun exportJson(): JsonElement = json.encodeToJsonElement(Saved.serializer(), Saved(_favourites.value, _recent.value))
+
+    /** Replaces the stations with a backup's. */
+    fun importJson(element: JsonElement) {
+        val s = json.decodeFromJsonElement(Saved.serializer(), element)
+        _favourites.value = s.favourites
+        _recent.value = s.recent
+        save()
     }
 
     private fun save() {

@@ -132,7 +132,7 @@ internal val SETTINGS_CATEGORIES = listOf(
         ),
     ),
     SettingsCategory(
-        "data", "Downloads and storage", "Download quality, offline songs, music on this phone, space used and backups", AppIcons.Storage,
+        "data", "Downloads and storage", "Download quality, offline songs, music on this phone and space used", AppIcons.Storage,
         listOf(
             "Downloads" to listOf(
                 "Downloaded songs", "Download quality", "Download on Wi-Fi only", "Stream downloaded songs",
@@ -141,7 +141,12 @@ internal val SETTINGS_CATEGORIES = listOf(
             "Smart downloads" to listOf("Smart downloads", "Keep today's mixes offline", "Smart download limit", "Smart download battery"),
             "Music on this phone" to listOf("Local music folder", "Filter non-music audio"),
             "Space used" to listOf("Song cache limit", "Clear song cache", "Cache playlists", "Clear playlist cache", "Clear image cache", "Delete downloaded updates"),
-            "Backup" to listOf("Export data", "Import data"),
+        ),
+    ),
+    SettingsCategory(
+        "backup", "Backup and restore", "Export your data to a file, or import it on a new install", AppIcons.Restore,
+        listOf(
+            "Backup" to listOf("Export backup", "Import backup"),
         ),
     ),
     SettingsCategory(
@@ -173,7 +178,7 @@ internal val SETTINGS_HOME = listOf(
     "You" to listOf("account", "history"),
     "Listening" to listOf("audio", "playback", "lyrics"),
     "Look and feel" to listOf("look", "player", "motion"),
-    "Your music" to listOf("library", "data"),
+    "Your music" to listOf("library", "data", "backup"),
     "App" to listOf("updates", "about"),
 )
 

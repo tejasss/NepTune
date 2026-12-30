@@ -36,6 +36,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 
 /**
  * Alerts for new albums and singles from artists you follow (the bell on
@@ -202,6 +203,15 @@ object NewReleases {
                 Log.w(TAG, "Not allowed to notify", e)
             }
         }
+    }
+
+    fun exportJson(): JsonElement = json.encodeToJsonElement(ListSerializer(Followed.serializer()), _followed.value)
+
+    /** Replaces the followed artists with a backup's. */
+    fun importJson(element: JsonElement) {
+        _followed.value = json.decodeFromJsonElement(ListSerializer(Followed.serializer()), element)
+        save()
+        appContext?.let { schedule(it) }
     }
 
     private fun save() {

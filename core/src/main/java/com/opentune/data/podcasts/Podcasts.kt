@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 
 /**
  * Podcasts from YouTube Music: what's popular, shows to start with, search
@@ -297,6 +298,18 @@ object Podcasts {
                     .getOrDefault(emptyList())
             }
         }.awaitAll().flatten()
+    }
+
+    fun exportJson(): JsonElement =
+        json.encodeToJsonElement(Saved.serializer(), Saved(_subscriptions.value, _progress.value.values.toList(), _topicUse.value))
+
+    /** Replaces the shows, places and topics with a backup's. */
+    fun importJson(element: JsonElement) {
+        val s = json.decodeFromJsonElement(Saved.serializer(), element)
+        _subscriptions.value = s.shows
+        _topicUse.value = s.topics
+        _progress.value = s.progress.associateBy { it.episode.videoId }
+        save()
     }
 
     private fun save() {

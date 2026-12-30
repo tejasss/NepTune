@@ -14,6 +14,8 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
 - No usage counting: the app no longer reports installs or plays.
 - Home, links and audio sources no longer depend on a remote server.
 - Add-ons come only from the links you add yourself.
+- Backup and restore has its own page in Settings, asks before replacing anything, and now covers
+  podcasts, followed artists and radio stations.
 - Signed with a new key: uninstall an older copy before installing this one.
 
 ## [1.8.0] - 2026-12-30
