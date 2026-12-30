@@ -1,0 +1,208 @@
+# A quick, phone-only release: the universal APK, signed with your own key, without TDLib.
+# Automatic: every push to main is scanned for a release keyword (feat/fix/... - see
+# scripts/next-version.sh) in any commit since the latest v* tag, not only the newest, and, when
+# one is found, the next semver version is computed from it and released. No one bumps versionCode or
+# versionName in app/build.gradle.kts by hand for this; this workflow bumps and commits them
+# itself, as part of the release.
+#
+# Release notes: a curated docs/releases/<version>.md if one exists, else CHANGELOG.md's
+# "Unreleased" section - scripts/gen-changelog-notes.sh fills it from commit subjects when no
+# one already curated it, and scripts/semver-tag.sh moves it into that version's own dated
+# section. The same section also becomes that version's fastlane changelog (the store and
+# in-app "What's new" text).
+#
+# pages.yml reads app/build.gradle.kts's versionCode at each release tag, so this workflow bumps
+# that literal in place rather than overriding it only at build time.
+#
+# Without TDLib the Telegram music source doesn't work; everything else does.
+# Needs the secrets OPENTUNE_KEYSTORE_BASE64, OPENTUNE_KEYSTORE_PASSWORD,
+# OPENTUNE_KEY_ALIAS and OPENTUNE_KEY_PASSWORD.
+name: Android release
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - README.md
+      - docs/**
+  # A manual fallback: GitHub doesn't fire push-triggered workflows for commits pushed via a
+  # GitHub App's installation token (an anti-loop safeguard), only workflow_dispatch and
+  # repository_dispatch are exempt - so this is also how to test the flow, or force a release,
+  # when the triggering commit didn't come from a person's own git push.
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  decide:
+    name: Decide next version
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.next.outputs.release }}
+      version: ${{ steps.next.outputs.version }}
+      bump: ${{ steps.next.outputs.bump }}
+      previous_tag: ${{ steps.next.outputs.previous_tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Analyse commit keywords
+        id: next
+        run: ./scripts/next-version.sh
+
+  release:
+    name: Build and release
+    needs: decide
+    if: needs.decide.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.decide.outputs.version }}
+      TAG: v${{ needs.decide.outputs.version }}
+      PREVIOUS_TAG: ${{ needs.decide.outputs.previous_tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # A curated docs/releases/<version>.md wins; otherwise fill CHANGELOG.md's Unreleased
+      # section from commit subjects (unless someone already wrote something there), then move
+      # it into this version's own dated section and extract it as this release's notes. Also a
+      # safety net against a race with another run: skip=true if $TAG is somehow already released.
+      - name: Prepare the changelog and release notes
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ ! -f "docs/releases/${VERSION}.md" ]; then
+            ./scripts/gen-changelog-notes.sh --previous-tag "$PREVIOUS_TAG"
+          fi
+          ./scripts/semver-tag.sh --version "$VERSION" --github-output
+
+      - uses: actions/setup-java@v4
+        if: steps.version.outputs.skip != 'true'
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v3
+        if: steps.version.outputs.skip != 'true'
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1
+
+      # Gradle's dependencies, wrapper and build cache (compiled outputs), saved after every run on
+      # main and restored by the next, so only the first run builds everything from scratch.
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.version.outputs.skip != 'true'
+        with:
+          cache-read-only: false
+
+      - name: Keystore
+        if: steps.version.outputs.skip != 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.OPENTUNE_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_BASE64" || { echo '::error::Add the OPENTUNE_KEYSTORE_BASE64 secret.'; exit 1; }
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          echo "OPENTUNE_KEYSTORE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+
+      - name: Bump versionCode and versionName
+        if: steps.version.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          file=app/build.gradle.kts
+          current="$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' "$file" | head -n 1)"
+          code="$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' "$file" | head -n 1)"
+          new_code=$((code + 1))
+          sed -i "s/versionCode = $code/versionCode = $new_code/; s/versionName = \"$current\"/versionName = \"$VERSION\"/" "$file"
+          echo "VERSION_CODE=$new_code" >> "$GITHUB_ENV"
+
+      # The fastlane changelog is this version's store ("What's new") text; the app also shows
+      # it in-app (WhatsNew.kt) before its own release notes for the version are written.
+      - name: Write the store changelog
+        if: steps.version.outputs.skip != 'true'
+        env:
+          NOTES_FILE: ${{ steps.version.outputs.notes_file }}
+        run: |
+          set -euo pipefail
+          mkdir -p fastlane/metadata/android/en-US/changelogs
+          out="fastlane/metadata/android/en-US/changelogs/${VERSION_CODE}.txt"
+          if [ -n "$NOTES_FILE" ] && [ -s "$NOTES_FILE" ]; then
+            awk '/^- /{ if (buf != "") print buf; buf = $0; next } { buf = buf " " $0 } END { if (buf != "") print buf }' "$NOTES_FILE" \
+              | sed 's/^- /• /' > "$out"
+          else
+            echo "• $TAG." > "$out"
+          fi
+
+      # One universal APK (no per-processor split), the phone app only, TDLib's check skipped.
+      - name: Build
+        if: steps.version.outputs.skip != 'true'
+        env:
+          OPENTUNE_KEYSTORE_PASSWORD: ${{ secrets.OPENTUNE_KEYSTORE_PASSWORD }}
+          OPENTUNE_KEY_ALIAS: ${{ secrets.OPENTUNE_KEY_ALIAS }}
+          OPENTUNE_KEY_PASSWORD: ${{ secrets.OPENTUNE_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8" -PuniversalOnly=true --build-cache --parallel :app:assembleRelease -x checkTdlibLibraries
+
+      - name: Check signature and name the APK
+        if: steps.version.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          apk=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | sed -n '1p' | grep -F "versionName='${TAG#v}'"
+          mkdir dist
+          cp "$apk" "dist/NepTune-${TAG}-universal.apk"
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+
+      # The APK is also kept on the run itself, so it can be downloaded even if the release step fails.
+      - uses: actions/upload-artifact@v4
+        if: steps.version.outputs.skip != 'true'
+        with:
+          name: NepTune-${{ env.TAG }}-universal
+          path: dist/*
+          retention-days: 14
+
+      - name: Commit the release and tag it
+        if: steps.version.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md app/build.gradle.kts "fastlane/metadata/android/en-US/changelogs/${VERSION_CODE}.txt"
+          git commit -m "Release $TAG [skip release]"
+          if ! git push origin HEAD:main; then
+            git fetch origin main
+            if git rebase origin/main; then
+              git push origin HEAD:main || echo "::warning::Could not push the release commit to main; apply it by hand."
+            else
+              git rebase --abort
+              echo "::warning::Could not rebase the release commit onto main; apply it by hand."
+            fi
+          fi
+          git tag -a "$TAG" -m "$TAG"
+          git push origin "$TAG"
+
+      - name: GitHub release
+        if: steps.version.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES_FILE: ${{ steps.version.outputs.notes_file }}
+        run: |
+          if [ -f "docs/releases/${VERSION}.md" ]; then
+            gh release create "$TAG" dist/* --title "NepTune $TAG" --notes-file "docs/releases/${VERSION}.md"
+          elif [ -n "$NOTES_FILE" ] && [ -s "$NOTES_FILE" ]; then
+            gh release create "$TAG" dist/* --title "NepTune $TAG" --notes-file "$NOTES_FILE"
+          else
+            gh release create "$TAG" dist/* --title "NepTune $TAG" --generate-notes
+          fi
+
+      - name: Remove signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
