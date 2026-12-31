@@ -8,6 +8,7 @@ import android.content.pm.PackageInstaller
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.IntentCompat
+import androidx.core.content.edit
 import androidx.core.net.toUri
 import com.opentune.core.BuildConfig
 import com.opentune.data.DebugLog as Log
@@ -144,8 +145,13 @@ object Updater {
             .firstOrNull { it.size == 2 && it[1].removePrefix("*") == fileName }
             ?.get(0)
 
-    /** Starts installing [apk]; Android asks the user to confirm. */
+    /**
+     * Starts installing [apk]. Android asks the person to confirm the first time; after that, on
+     * Android 12 and later, it usually doesn't. The app closes as the new version goes in.
+     */
     fun install(context: Context, apk: File) {
+        // The process goes without warning when nothing is asked.
+        Core.flush()
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(context.packageName)
@@ -164,6 +170,7 @@ object Updater {
                     Intent(context, StatusReceiver::class.java),
                     PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 )
+                context.getSharedPreferences("updates", Context.MODE_PRIVATE).edit(commit = true) { putBoolean(K_INSTALLING, true) }
                 session.commit(status.intentSender)
             }
         } catch (e: Exception) {
@@ -196,6 +203,19 @@ object Updater {
                     Pills.error(text, context)
                 }
             }
+        }
+    }
+
+    private const val K_INSTALLING = "installing"
+
+    /** The new version is in: says so, when this app put it there, with a tap to open it. */
+    class UpdatedReceiver : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+            val prefs = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
+            if (!prefs.getBoolean(K_INSTALLING, false)) return
+            prefs.edit { remove(K_INSTALLING) }
+            UpdateCheck.notifyUpdated(context)
         }
     }
 }

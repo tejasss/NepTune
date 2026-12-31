@@ -148,7 +148,7 @@ class TasteMatchScreenTest {
 
     /** The fullest card a phone makes, in Latin letters: how dense the code gets. */
     @Test fun aFullCodeIsReadByABlurryTiltedCamera() {
-        val full = me.copy(name = "A name long as it can go", artists = artists.map { Taste("$it Band", 200) })
+        val full = me.copy(name = "A name long as it can go", artists = artists.map { Taste("$it Band", 200) }, mail = "a1".repeat(32))
         val qr = qrModules(full.link, ErrorCorrectionLevel.L)
         assertTrue("too dense: ${qr.size} squares across", qr.size <= 93)
         // As a 1280×960 camera frame sees it: the code half the frame's height or a little more, turned, off the pixel grid, soft and noisy.

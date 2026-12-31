@@ -6,6 +6,8 @@ import com.opentune.data.isYouTubeId
 import com.opentune.data.library.HiddenList
 import com.opentune.data.library.SongRef
 import com.opentune.data.metadata.ArtistGenres
+import com.opentune.data.together.hexToBytes
+import com.opentune.data.together.toHex
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -36,6 +38,8 @@ data class TasteCard(
     val genres: List<Taste>,
     /** YouTube ids, most played first. */
     val songs: List<String>,
+    /** The key a friend's card is sealed to on its way back (see [TasteMail]), in hex; null from versions before that. */
+    val mail: String? = null,
 ) {
     data class Taste(val name: String, val weight: Int)
 
@@ -88,6 +92,7 @@ data class TasteCard(
             genreOf: (String) -> String?,
             hidden: HiddenList = HiddenList.EMPTY,
             now: Long = System.currentTimeMillis(),
+            mail: String? = null,
         ): TasteCard {
             val artists = LinkedHashMap<String, Tally>()
             val songs = LinkedHashMap<String, Tally>()
@@ -116,6 +121,7 @@ data class TasteCard(
                 songs = songs.entries.sortedByDescending { it.value.weight }
                     .filter { perArtist.merge(it.value.name, 1, Int::plus)!! <= SONGS_PER_ARTIST }
                     .take(MAX_SONGS).map { it.key },
+                mail = mail,
             )
         }
 
@@ -152,6 +158,8 @@ data class TasteCard(
                 val songs = card.songs.mapNotNull(::packId)
                 writeByte(songs.size)
                 songs.forEach(::writeLong)
+                // Last, where a version that doesn't know of it stops reading.
+                card.mail?.let { write(it.hexToBytes()) }
             }
             val raw = body.toByteArray()
             val deflater = Deflater(Deflater.BEST_COMPRESSION, true)
@@ -183,7 +191,8 @@ data class TasteCard(
                 val artists = tastes(MAX_ARTISTS)
                 val genres = tastes(MAX_GENRES)
                 val songs = List(readUnsignedByte()) { unpackId(readLong()) }.distinct().take(MAX_SONGS)
-                TasteCard(id, day, name, artists, genres, songs)
+                val mail = if (available() >= 32) ByteArray(32).also(::readFully).toHex() else null
+                TasteCard(id, day, name, artists, genres, songs, mail)
             }
         }.getOrNull()
 

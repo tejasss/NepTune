@@ -290,6 +290,11 @@ fun AppRoot(vm: PlayerViewModel) {
     LaunchedEffect(Unit) { com.opentune.cast.Cast.messages.collect { com.opentune.data.Pills.info(it) } }
     // A newer pill cuts the one showing short, so a run of swipes doesn't queue up notes.
     LaunchedEffect(Unit) { com.opentune.ui.components.QueueNotices.messages.collect { com.opentune.data.Pills.done(it) } }
+    LaunchedEffect(Unit) {
+        com.opentune.data.match.TasteMatches.arrivals.collect { a ->
+            com.opentune.data.Pills.info(com.opentune.i18n.Tr.f("{0} matched with you: {1}%", a.name.ifBlank { com.opentune.i18n.Tr.t("A friend") }, a.percent))
+        }
+    }
     LaunchedEffect(Unit) { com.opentune.playback.SmartShuffle.notices.collect { com.opentune.data.Pills.info(it) } }
 
     // Kept across recompositions (opening the player, play/pause): a new
@@ -995,7 +1000,7 @@ fun AppRoot(vm: PlayerViewModel) {
                         page("match/{id}", listOf(navArgument("id") { type = NavType.IntType })) { e ->
                             // Only while it's the page showing: a match removed leaves on its own (as a smart playlist does).
                             com.opentune.ui.match.TasteFriendScreen(e.arguments?.getInt("id") ?: 0, content, actions, onBack = { if (nav.currentBackStackEntry == e) nav.popBackStack() },
-                                onOpenPlaylist = { copy -> pages.open("playlist/${Uri.encode(copy)}") })
+                                onOpenPlaylist = { copy -> pages.open("playlist/${Uri.encode(copy)}") }, onTogether = { pages.open("together") })
                         }
                         page("pace") { com.opentune.ui.pace.PaceScreen(content, actions, onBack = { nav.popBackStack() }) }
                         page("server") { ServerScreen(content, actions, serverNav, onBack = { nav.popBackStack() }) }

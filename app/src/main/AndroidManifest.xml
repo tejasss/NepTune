@@ -41,8 +41,10 @@
          older saving the ringtone's copy to shared storage. -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
-    <!-- Installing an update downloaded from GitHub Releases; Android still asks each time. -->
+    <!-- Installing an update downloaded from GitHub Releases. Once the app has installed one of
+         its own, Android 12 and later put the next in place without asking again. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <!-- The phone's own equalizer, opened from the Equalizer page. -->
     <queries>
@@ -477,6 +479,14 @@
         <receiver
             android:name=".data.Updater$StatusReceiver"
             android:exported="false" />
+        <!-- An update went in without Android's own screen, which has the Open button: says it's done. -->
+        <receiver
+            android:name=".data.Updater$UpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- WorkManager's foreground service, declared for the download jobs' type. -->
         <service

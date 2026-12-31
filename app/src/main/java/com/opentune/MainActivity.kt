@@ -182,11 +182,10 @@ class MainActivity : ComponentActivity(), PipHost {
                     // In the small window only the picture shows; the app is kept just as it was underneath.
                     HeldInPictureInPicture(inPip, inWindow = { isInPictureInPictureMode }) {
                     androidx.compose.foundation.layout.Box {
-                        // More than two releases behind, the app is only its update screen until it's updated.
+                        // While a critical release waits, the app is only its update screen until it's updated.
                         val required by com.opentune.data.UpdateLock.required.collectAsState()
-                        val behind by com.opentune.data.UpdateLock.behind.collectAsState()
                         LaunchedEffect(required) { if (required != null && vm.isPlaying.value) vm.togglePlayPause() }
-                        if (required != null) com.opentune.ui.settings.UpdateRequiredScreen(required!!, behind) else {
+                        if (required != null) com.opentune.ui.settings.UpdateRequiredScreen(required!!) else {
                             // A fresh install's welcome comes first; Home, built after it, starts from the picks.
                             androidx.compose.animation.AnimatedContent(
                                 ui.welcome == WelcomeState.DUE,
@@ -279,6 +278,8 @@ class MainActivity : ComponentActivity(), PipHost {
         }
         // Whether this version is still allowed to run (UpdateLock), at most once an hour.
         lifecycleScope.launch { com.opentune.data.UpdateLock.refresh(this@MainActivity) }
+        // A friend may have answered this phone's Taste Match code while the app was closed.
+        com.opentune.data.match.TasteMailbox.visit()
         // Playlist changes that couldn't reach YouTube Music last time try again.
         if (com.opentune.data.library.PlaylistSync.pending.value.isNotEmpty()) com.opentune.data.library.PlaylistSync.flush()
     }

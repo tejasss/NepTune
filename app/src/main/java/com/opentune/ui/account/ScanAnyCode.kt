@@ -123,6 +123,7 @@ private fun MyCodesSheet(onDismiss: () -> Unit, onScan: (() -> Unit)?) {
     val room by Together.room.collectAsState()
     val channels by Channels.saved.collectAsState()
     val card = com.opentune.ui.match.rememberMyCard()
+    com.opentune.ui.match.AwaitAnswers(card)
     MyCodes(remember(card, room?.code, room?.channel, room?.phase, room?.hosting, channels) { codesToShow(card, room, channels) }, onDismiss, onScan)
 }
 

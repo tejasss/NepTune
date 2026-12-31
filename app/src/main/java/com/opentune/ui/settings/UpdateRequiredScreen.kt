@@ -33,12 +33,12 @@ import com.opentune.ui.components.ReleaseHero
 import com.opentune.ui.components.ReleaseNotes
 
 /**
- * In place of the whole app while it is more than [UpdateLock.MAX_BEHIND]
- * releases behind: the newest release and a button that installs it. Once
+ * In place of the whole app while a critical release waits (see [UpdateLock]):
+ * the newest release and a button that installs it. Once
  * the update is installed the app restarts as the new version, unlocked.
  */
 @Composable
-fun UpdateRequiredScreen(found: UpdateCheck.Release, behind: Int) {
+fun UpdateRequiredScreen(found: UpdateCheck.Release) {
     val install = rememberUpdateInstall(found)
     val release = install.release
     val progress = install.progress
@@ -50,8 +50,7 @@ fun UpdateRequiredScreen(found: UpdateCheck.Release, behind: Int) {
             Column(Modifier.widthIn(max = 520.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("Update NepTune to keep listening", style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    com.opentune.i18n.Tr.f("You have {0}, which is {1} versions behind. Versions this old stop working as YouTube Music and ", BuildConfig.VERSION_NAME, behind) +
-                        "the add-ons change, so NepTune needs the update before it opens. Your library, downloads and settings stay as they are.",
+                    com.opentune.i18n.Tr.f("You have {0}. A later version fixes a serious problem, so NepTune needs the update before it opens. Your library, downloads and settings stay as they are.", BuildConfig.VERSION_NAME),
                     style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 ReleaseHero(release.version, com.opentune.i18n.Tr.f("Required update · you have {0}", BuildConfig.VERSION_NAME))

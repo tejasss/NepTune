@@ -94,7 +94,7 @@
   addEventListener("scroll", onScroll, { passive: true });
   onScroll();
 
-  /* Releases. releases.json is written next to this page each time the site deploys, and
+  /* Releases. all-releases.json is written next to this page each time the site deploys, and
      the site deploys after every release, so it names the newest build without an edit.
      GitHub's API is asked as well for download counts, when its hourly limit allows. */
   const LATEST_PAGE = "https://github.com/tejasss/NepTune/releases/latest";
@@ -161,7 +161,7 @@
   const published = (list) => (Array.isArray(list) ? list.filter((r) => !r.draft && !r.prerelease) : []);
   const getJson = (url, opts) => fetch(url, opts).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
   let shown = false;
-  getJson("releases.json", { cache: "no-cache" }).then(published)
+  getJson("all-releases.json", { cache: "no-cache" }).then(published)
     .then((list) => { if (list.length) { renderReleases(list, false); shown = true; } })
     .catch(() => {})
     .then(() => getJson("https://api.github.com/repos/tejasss/NepTune/releases?per_page=10"))
