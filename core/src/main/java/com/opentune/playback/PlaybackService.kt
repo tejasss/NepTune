@@ -311,14 +311,52 @@ class PlaybackService : MediaLibraryService() {
     /** The stream to read [item]'s sound from for a mix: the one chosen, or its plain address before that. */
     private fun analysisUri(item: MediaItem): Uri? = item.localConfiguration?.uri?.let { withoutStartup(choices.selectedUri(it)) }
 
+    /** Each step in the order the ones after it need: the player, what listens to it, then the session that shows it. */
     override fun onCreate() {
         com.opentune.data.AppInUse.started.value = true
         super.onCreate()
-        val context: Context = this
-        PlaybackHooks.notificationProvider?.invoke(context)?.let { setMediaNotificationProvider(it) }
-        // The app died last time while the phone's DAC or jack was being opened exclusively
-        // (a crash in AAudio can't be caught): that output goes back to Android's own, so the
-        // app doesn't close again each time music starts.
+        PlaybackHooks.notificationProvider?.invoke(this)?.let { setMediaNotificationProvider(it) }
+        guardExclusiveOutput()
+        standInForRefusedNotification()
+
+        val songSources = SongSources(this)
+        preload.preloadCache = songSources.cached
+        val sources = qualitySources(songSources)
+        val player = buildPlayer(sources)
+        swap.auditionPlayer = { buildAudition(sources) }
+        player.addListener(playerListener)
+        player.addAnalyticsListener(PipelineTelemetry)
+
+        val effects = startEffects(player)
+        networkWatch()
+        followSettings(player)
+        showOnDiscord(player)
+        startCrossfade(player, sources, songSources)
+        val fades = startFades(player)
+        dsp.meter = true
+        startCasting(player, effects)
+        followRequests()
+        outputs.start()
+
+        val sessionActivity = openSession(player, fades)
+        followConnect(sessionActivity)
+        clearLiveUpdate()
+        // Likes changed anywhere (the app, the widget) show on the heart at once.
+        scope.launch { LibraryStore.liked.collect { refreshButtons() } }
+        scope.launch { skipDisliked(player) }
+
+        restoreQueue(player)
+        scope.launch { keepQueueSaved(player) }
+        scope.launch { releaseWhenIdle(player) }
+        scope.launch { pauseForCalls(player) }
+    }
+
+    /**
+     * The app died last time while the phone's DAC or jack was being opened exclusively
+     * (a crash in AAudio can't be caught): that output goes back to Android's own, so the
+     * app doesn't close again each time music starts.
+     */
+    private fun guardExclusiveOutput() {
         com.opentune.playback.nativeout.AAudioGuard.start(noBackupFilesDir) {
             AppSettings.updatePlayback {
                 if (it.bitPerfectOutput == com.opentune.data.settings.BitPerfectOutput.BUILT_IN ||
@@ -326,20 +364,28 @@ class PlaybackService : MediaLibraryService() {
                 ) it.copy(bitPerfectOutput = com.opentune.data.settings.BitPerfectOutput.OFF) else it
             }
         }
-        // Android 12 and later refuse a media notification's foreground start from the
-        // background: a song another device hands this phone with the app closed played
-        // with no notification at all. Then a plain one says so and opens the player.
+    }
+
+    /**
+     * Android 12 and later refuse a media notification's foreground start from the
+     * background: a song another device hands this phone with the app closed played
+     * with no notification at all. Then a plain one says so and opens the player.
+     */
+    private fun standInForRefusedNotification() {
+        val context: Context = this
         setListener(object : Listener {
             override fun onForegroundServiceStartNotAllowedException() = PlayingHereNotice.show(context, mediaSession?.player?.currentMediaItem?.mediaMetadata)
         })
+    }
 
-        val songSources = SongSources(context)
+    /** Where each item's sound comes from: an add-on's file, a music video over the song, or the best source to start on. */
+    private fun qualitySources(songSources: SongSources): MediaSource.Factory {
+        val context: Context = this
         val cached = songSources.cached
-        preload.preloadCache = cached
         val direct = songSources.direct
         // Each song asks the load control every quarter megabyte, so its limits hold (see FineLoadingSources).
         val sources = FineLoadingSources(songSources.routing)
-        val qualitySources = object : MediaSource.Factory by sources {
+        return object : MediaSource.Factory by sources {
             override fun createMediaSource(mediaItem: MediaItem): MediaSource {
                 val input = mediaItem.localConfiguration?.uri ?: return sources.createMediaSource(mediaItem)
                 if (videoIdOf(input) == null) return sources.createMediaSource(mediaItem)
@@ -418,75 +464,82 @@ class PlaybackService : MediaLibraryService() {
                     .createMediaSource(mediaItem.buildUpon().setUri(tagged).build())
             }
         }
+    }
 
-        // The main player and the bridge decode the same way: the bridge used to
-        // take the phone's default FLAC decoder, which some phones can't play
-        // add-on FLAC with, so the swap to it failed and the song stayed on YouTube.
-        fun renderersFor(effects: DspAudioProcessor, exclusive: Boolean, allowFloat: Boolean = true, meterLevels: Boolean = false) = object : DefaultRenderersFactory(context) {
-            // The main player measures its song's bitrate from the audio (see MeasuredBitrate); the others don't.
-            override fun buildAudioRenderers(
-                context: Context,
-                extensionRendererMode: Int,
-                mediaCodecSelector: androidx.media3.exoplayer.mediacodec.MediaCodecSelector,
-                enableDecoderFallback: Boolean,
-                audioSink: AudioSink,
-                eventHandler: android.os.Handler,
-                eventListener: androidx.media3.exoplayer.audio.AudioRendererEventListener,
-                out: java.util.ArrayList<androidx.media3.exoplayer.Renderer>,
-            ) {
-                if (!exclusive) super.buildAudioRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener, out)
-                else out.add(MeasuringAudioRenderer(context, codecAdapterFactory, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, audioSink))
-                // Dolby Digital and Dolby Digital Plus (Atmos's 5.1 or 7.1 bed) on phones with no
-                // Dolby decoder of their own. After the platform's renderer, so the phone's own
-                // decoder, or passing the stream to a receiver over HDMI, still comes first.
-                out.add(androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer(eventHandler, eventListener, audioSink))
-            }
-            init {
-                setEnableDecoderFallback(true)
-                setMediaCodecSelector { mime, secure, tunneling ->
-                    val selector = if (mime == "audio/flac") androidx.media3.exoplayer.mediacodec.MediaCodecSelector.PREFER_SOFTWARE
-                    else androidx.media3.exoplayer.mediacodec.MediaCodecSelector.DEFAULT
-                    selector.getDecoderInfos(mime, secure, tunneling).filterNot {
-                        mime == "audio/flac" && LosslessAudioPolicy.unsafeFlacDecoder(it.name)
-                    }
+    /**
+     * The main player and the bridge decode the same way: the bridge used to
+     * take the phone's default FLAC decoder, which some phones can't play
+     * add-on FLAC with, so the swap to it failed and the song stayed on YouTube.
+     */
+    private fun renderersFor(effects: DspAudioProcessor, exclusive: Boolean, allowFloat: Boolean = true, meterLevels: Boolean = false) = object : DefaultRenderersFactory(this) {
+        // The main player measures its song's bitrate from the audio (see MeasuredBitrate); the others don't.
+        override fun buildAudioRenderers(
+            context: Context,
+            extensionRendererMode: Int,
+            mediaCodecSelector: androidx.media3.exoplayer.mediacodec.MediaCodecSelector,
+            enableDecoderFallback: Boolean,
+            audioSink: AudioSink,
+            eventHandler: android.os.Handler,
+            eventListener: androidx.media3.exoplayer.audio.AudioRendererEventListener,
+            out: java.util.ArrayList<androidx.media3.exoplayer.Renderer>,
+        ) {
+            if (!exclusive) super.buildAudioRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener, out)
+            else out.add(MeasuringAudioRenderer(context, codecAdapterFactory, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, audioSink))
+            // Dolby Digital and Dolby Digital Plus (Atmos's 5.1 or 7.1 bed) on phones with no
+            // Dolby decoder of their own. After the platform's renderer, so the phone's own
+            // decoder, or passing the stream to a receiver over HDMI, still comes first.
+            out.add(androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer(eventHandler, eventListener, audioSink))
+        }
+        init {
+            setEnableDecoderFallback(true)
+            setMediaCodecSelector { mime, secure, tunneling ->
+                val selector = if (mime == "audio/flac") androidx.media3.exoplayer.mediacodec.MediaCodecSelector.PREFER_SOFTWARE
+                else androidx.media3.exoplayer.mediacodec.MediaCodecSelector.DEFAULT
+                selector.getDecoderInfos(mime, secure, tunneling).filterNot {
+                    mime == "audio/flac" && LosslessAudioPolicy.unsafeFlacDecoder(it.name)
                 }
             }
-            override fun buildAudioSink(
-                context: Context,
-                enableFloatOutput: Boolean,
-                enableAudioTrackPlaybackParams: Boolean,
-            ): AudioSink = com.opentune.playback.dsp.PrecisionAudioSink(
-                // The effects run in the precision sink, on float samples, not in Media3's chain.
-                // Float is always allowed through; the precision sink decides, song by song, whether to use it.
-                DefaultAudioSink.Builder(context)
-                    .setEnableFloatOutput(true)
-                    .setAudioProcessorChain(DefaultAudioSink.DefaultAudioProcessorChain())
-                    .apply {
-                        // Only the main player takes the DAC exclusively: the bridge opening its
-                        // own output would switch the DAC under the song that's playing.
-                        // OpenTune's own bit-perfect outputs first (USB driver, exclusive built-in DAC),
-                        // then Android 14's USB path, then Android's usual output.
-                        if (exclusive) setAudioOutputProvider(com.opentune.playback.nativeout.NativeOutputProvider(ExclusiveUsbOutputProvider(
-                            androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider.Builder(context).build())))
-                    }
-                    .build(),
-                effects,
-                // Float where asked for, and for an exclusive USB DAC whenever the song has more
-                // than 16 bits: float carries 24-bit samples exactly, and they go out whole.
-                // Not while the song is stretched in time: Media3 changes speed and pitch and skips
-                // silence only on 16-bit output, and on float it quietly plays at normal speed. The effects still run on float before that.
-                floatWanted = { source ->
-                    allowFloat && !outputs.stretching() && (
-                            AppSettings.playback.value.floatOutput ||
-                                    ((BitPerfectUsb.wanted || com.opentune.playback.nativeout.NativeOutputProvider.mode.let {
-                                        it == com.opentune.data.settings.BitPerfectOutput.USB_DIRECT || it == com.opentune.data.settings.BitPerfectOutput.BUILT_IN ||
-                                                it == com.opentune.data.settings.BitPerfectOutput.HEADPHONE_JACK
-                                    }) && source != C.ENCODING_PCM_16BIT && source != C.ENCODING_PCM_8BIT)
-                            )
-                },
-                meterLevels = meterLevels,
-            )
         }
+        override fun buildAudioSink(
+            context: Context,
+            enableFloatOutput: Boolean,
+            enableAudioTrackPlaybackParams: Boolean,
+        ): AudioSink = com.opentune.playback.dsp.PrecisionAudioSink(
+            // The effects run in the precision sink, on float samples, not in Media3's chain.
+            // Float is always allowed through; the precision sink decides, song by song, whether to use it.
+            DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(true)
+                .setAudioProcessorChain(DefaultAudioSink.DefaultAudioProcessorChain())
+                .apply {
+                    // Only the main player takes the DAC exclusively: the bridge opening its
+                    // own output would switch the DAC under the song that's playing.
+                    // OpenTune's own bit-perfect outputs first (USB driver, exclusive built-in DAC),
+                    // then Android 14's USB path, then Android's usual output.
+                    if (exclusive) setAudioOutputProvider(com.opentune.playback.nativeout.NativeOutputProvider(ExclusiveUsbOutputProvider(
+                        androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider.Builder(context).build())))
+                }
+                .build(),
+            effects,
+            // Float where asked for, and for an exclusive USB DAC whenever the song has more
+            // than 16 bits: float carries 24-bit samples exactly, and they go out whole.
+            // Not while the song is stretched in time: Media3 changes speed and pitch and skips
+            // silence only on 16-bit output, and on float it quietly plays at normal speed. The effects still run on float before that.
+            floatWanted = { source ->
+                allowFloat && !outputs.stretching() && (
+                        AppSettings.playback.value.floatOutput ||
+                                ((BitPerfectUsb.wanted || com.opentune.playback.nativeout.NativeOutputProvider.mode.let {
+                                    it == com.opentune.data.settings.BitPerfectOutput.USB_DIRECT || it == com.opentune.data.settings.BitPerfectOutput.BUILT_IN ||
+                                            it == com.opentune.data.settings.BitPerfectOutput.HEADPHONE_JACK
+                                }) && source != C.ENCODING_PCM_16BIT && source != C.ENCODING_PCM_8BIT)
+                        )
+            },
+            meterLevels = meterLevels,
+        )
+    }
+
+    /** The player itself. */
+    private fun buildPlayer(sources: MediaSource.Factory): ExoPlayer {
+        val context: Context = this
         val renderers = renderersFor(dsp, exclusive = true, meterLevels = true)
 
         // Start as soon as a little audio is in: the defaults wait for 2.5 s,
@@ -506,7 +559,7 @@ class PlaybackService : MediaLibraryService() {
             .build()
 
         val player = ExoPlayer.Builder(context, renderers)
-            .setMediaSourceFactory(qualitySources)
+            .setMediaSourceFactory(sources)
             .setLoadControl(
                 LossyHoldBack(loadControl, LOSSY_AHEAD_MS * 1_000L, FLAC_AHEAD_MS * 1_000L,
                     flac = { item -> item.localConfiguration?.uri?.let { externalStreamKeyOf(choices.selectedUri(it)) } != null },
@@ -533,24 +586,28 @@ class PlaybackService : MediaLibraryService() {
             .build()
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setPreferredAudioMimeTypes("audio/flac", "audio/alac", "audio/raw").build()
-        // A silent, never-playing copy of the player for upgrades: it loads the
-        // better stream from where the song is, through the same sources and
-        // so into the same cache, and the swap then reads what it fetched.
-        swap.auditionPlayer = {
-            ExoPlayer.Builder(context, renderersFor(bridgeDsp, exclusive = false))
-                .setMediaSourceFactory(qualitySources)
-                .setLoadControl(
-                    DefaultLoadControl.Builder()
-                        .setBufferDurationsMsForStreaming((StreamSwap.AUDITION_AHEAD_MS + 10_000).toInt(), (StreamSwap.AUDITION_AHEAD_MS + 20_000).toInt(), 500, 1_000)
-                        .setPrioritizeTimeOverSizeThresholds(true)
-                        .build(),
-                )
-                .build()
-                .apply { volume = 0f; playWhenReady = false }
-        }
-        player.addListener(playerListener)
-        player.addAnalyticsListener(PipelineTelemetry)
+        return player
+    }
 
+    /**
+     * A silent, never-playing copy of the player for upgrades: it loads the
+     * better stream from where the song is, through the same sources and
+     * so into the same cache, and the swap then reads what it fetched.
+     */
+    private fun buildAudition(sources: MediaSource.Factory): ExoPlayer =
+        ExoPlayer.Builder(this, renderersFor(bridgeDsp, exclusive = false))
+            .setMediaSourceFactory(sources)
+            .setLoadControl(
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMsForStreaming((StreamSwap.AUDITION_AHEAD_MS + 10_000).toInt(), (StreamSwap.AUDITION_AHEAD_MS + 20_000).toInt(), 500, 1_000)
+                    .setPrioritizeTimeOverSizeThresholds(true)
+                    .build(),
+            )
+            .build()
+            .apply { volume = 0f; playWhenReady = false }
+
+    /** The equalizer and the other effects, following their settings. */
+    private fun startEffects(player: ExoPlayer): SoundEffects {
         val effects = SoundEffects(player)
         soundEffects = effects
         scope.launch { AppSettings.sound.collect(effects::apply) }
@@ -568,7 +625,11 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             AppSettings.playback.map { it.skipSilence }.distinctUntilChanged().collect { player.skipSilenceEnabled = it }
         }
-        networkWatch()
+        return effects
+    }
+
+    /** What follows the settings, the account and the network for as long as the service runs. */
+    private fun followSettings(player: ExoPlayer) {
         // Data saver coming on or off (the network, Android's Data Saver, the setting): what's
         // readied ahead follows at once. The player's buffer asks it each time, so needs nothing.
         scope.launch(Dispatchers.Main) { com.opentune.data.DataPolicy.now.drop(1).collect { preload.updatePreload() } }
@@ -608,7 +669,12 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             AppSettings.playback.map { it.systemEffects }.distinctUntilChanged().collect { loudness.openEffectSession(player.audioSessionId) }
         }
-        // The Discord card follows the song, its place and whether it's playing.
+    }
+
+    /**
+     * The Discord card follows the song, its place and whether it's playing.
+     */
+    private fun showOnDiscord(player: ExoPlayer) {
         player.addListener(object : Player.Listener {
             override fun onEvents(p: Player, events: Player.Events) {
                 if (events.containsAny(
@@ -627,13 +693,20 @@ class PlaybackService : MediaLibraryService() {
                 if (player.isPlaying) tellDiscord(player)
             }
         }
+    }
+
+    /** Crossfade and Automix, with the second player that carries a song's end. */
+    private fun startCrossfade(player: ExoPlayer, sources: MediaSource.Factory, songSources: SongSources) {
+        val context: Context = this
+        val cached = songSources.cached
+        val direct = songSources.direct
         crossfade = Crossfade(
             scope = scope,
             main = player,
             newTail = {
                 // 16-bit, so the tempo matching a mix asks of it is heard (float output ignores speed).
                 val tail = ExoPlayer.Builder(context, renderersFor(tailDsp, exclusive = false, allowFloat = false))
-                    .setMediaSourceFactory(qualitySources)
+                    .setMediaSourceFactory(sources)
                     .setAudioAttributes(
                         AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
                         /* handleAudioFocus= */ false,
@@ -741,7 +814,12 @@ class PlaybackService : MediaLibraryService() {
             },
             held = { castMirror?.active == true },
         ).also { it.start() }
-        // Fades on pause, play and skip: only where this app sets the volume itself.
+    }
+
+    /**
+     * Fades on pause, play and skip: only where this app sets the volume itself.
+     */
+    private fun startFades(player: ExoPlayer): TransportFades {
         val fades = TransportFades(
             scope, player,
             canFade = {
@@ -751,7 +829,12 @@ class PlaybackService : MediaLibraryService() {
             blend = { target, ms, fallback -> crossfade?.blendSkip(target, ms, fallback) == true },
         )
         transportFades = fades
-        dsp.meter = true
+        return fades
+    }
+
+    /** Casting, and Pace mode, which leaves the speed alone while casting. */
+    private fun startCasting(player: ExoPlayer, effects: SoundEffects) {
+        val context: Context = this
         // Casting: the device follows this player while one is connected.
         castMirror = CastMirror(context, player, scope)
         com.opentune.playback.pace.PaceKeeper(
@@ -768,6 +851,10 @@ class PlaybackService : MediaLibraryService() {
                 if (r != null) castMirror?.attach(r) else castMirror?.detach()
             }
         }
+    }
+
+    /** What the app's screens ask of the player: a better stream, the original one, a video. */
+    private fun followRequests() {
         scope.launch {
             com.opentune.data.addons.AddonStore.revision.collect { revision ->
                 // Searched again at once, the misses forgotten, but quietly: not as if asked from the menu.
@@ -806,9 +893,10 @@ class PlaybackService : MediaLibraryService() {
         scope.launch { upgrade.guard() }
         scope.launch { PlaybackRequests.picked.collect(upgrade::picked) }
         scope.launch { ExternalStreams.improved.collect(upgrade::improved) }
+    }
 
-        outputs.start()
-
+    /** The session the app, the notification and the car talk to. Answers what a tap on it opens. */
+    private fun openSession(player: ExoPlayer, fades: TransportFades): PendingIntent {
         val sessionActivity = PendingIntent.getActivity(
             this,
             0,
@@ -820,6 +908,11 @@ class PlaybackService : MediaLibraryService() {
             .setSessionActivity(sessionActivity)
             .apply { PlaybackHooks.sessionArtwork?.let { setBitmapLoader(it(this@PlaybackService)) } }
             .build()
+        return sessionActivity
+    }
+
+    /** Connect: the other device played or controlled, and staying reachable with the app closed. */
+    private fun followConnect(sessionActivity: PendingIntent) {
         // Another of the person's devices playing (Connect): the notification shows and controls that one.
         scope.launch { com.opentune.data.connect.Connect.controlling.collect { remote.show(it, sessionActivity) } }
         // On the watch, controlling another device keeps Connect going with the app closed, so its
@@ -832,22 +925,19 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             com.opentune.data.connect.Connect.keepInBackground.drop(1).collect { connectKeeper.settingChanged() }
         }
-        // Earlier versions posted the song as a Live Update on its own channel. That's
-        // gone; clear the channel so it doesn't linger in the phone's settings.
+    }
+
+    /**
+     * Earlier versions posted the song as a Live Update on its own channel. That's
+     * gone; clear the channel so it doesn't linger in the phone's settings.
+     */
+    private fun clearLiveUpdate() {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
             getSystemService(android.app.NotificationManager::class.java)?.run {
                 cancel(7_160)
                 deleteNotificationChannel("live_update")
             }
         }
-        // Likes changed anywhere (the app, the widget) show on the heart at once.
-        scope.launch { LibraryStore.liked.collect { refreshButtons() } }
-        scope.launch { skipDisliked(player) }
-
-        restoreQueue(player)
-        scope.launch { keepQueueSaved(player) }
-        scope.launch { releaseWhenIdle(player) }
-        scope.launch { pauseForCalls(player) }
     }
 
     /**
