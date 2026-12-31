@@ -126,7 +126,7 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.9.8")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.10.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
-    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.core:core-ktx:1.20.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     // Services, library, settings and the player service, shared with the watch app.
@@ -135,9 +135,9 @@ dependencies {
     // ---- QR codes: the Listen together invite and the TV's sign-in code, drawn and read. No Android parts. ----
     implementation("com.google.zxing:core:3.5.4")
     // ---- The camera for scanning a QR code in the app (no Google services). ----
-    implementation("androidx.camera:camera-camera2:1.4.2")
-    implementation("androidx.camera:camera-lifecycle:1.4.2")
-    implementation("androidx.camera:camera-view:1.4.2")
+    implementation("androidx.camera:camera-camera2:1.7.0")
+    implementation("androidx.camera:camera-lifecycle:1.7.0")
+    implementation("androidx.camera:camera-view:1.7.0")
 
     // ---- Images ----
     implementation("io.coil-kt.coil3:coil-compose:3.0.4")

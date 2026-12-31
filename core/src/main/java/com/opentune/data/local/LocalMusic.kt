@@ -15,7 +15,7 @@ import kotlinx.coroutines.withContext
 /** Audio files on the device: read from MediaStore, or from one folder the user picked ([MusicFolder]). */
 object LocalMusic {
     const val PREFIX = "local:"
-    private val ALBUM_ART = "content://media/external/audio/albumart".toUri()
+    private val ALBUM_ART by lazy { "content://media/external/audio/albumart".toUri() }
 
     fun isLocal(videoId: String) = videoId.startsWith(PREFIX)
 
