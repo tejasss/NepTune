@@ -20,4 +20,25 @@ class QueueOfSongsTest {
         assertEquals("Moss Lantern", songs.first().artist)
         assertEquals("3:05", songs.first().durationText)
     }
+
+    /** As the service does: one id it doesn't know and the whole request is a 404. */
+    @Test fun oneSongTakenDownDoesntLoseTheRest() = kotlinx.coroutines.runBlocking {
+        val gone = setOf("s5", "s17")
+        var requests = 0
+        val songs = com.opentune.data.MusicRepository.askApart((1..24).map { "s$it" }, refused = { it is NoSuchElementException }) { ids ->
+            requests++
+            if (ids.any { it in gone }) throw NoSuchElementException()
+            ids
+        }
+        assertEquals((1..24).map { "s$it" } - gone, songs)
+        org.junit.Assert.assertTrue("$requests requests", requests <= 20)
+    }
+
+    @Test fun aLostConnectionIsNotTakenForMissingSongs() {
+        org.junit.Assert.assertThrows(java.io.IOException::class.java) {
+            kotlinx.coroutines.runBlocking {
+                com.opentune.data.MusicRepository.askApart<String>(listOf("a", "b"), refused = { it is NoSuchElementException }) { _: List<String> -> throw java.io.IOException() }
+            }
+        }
+    }
 }
