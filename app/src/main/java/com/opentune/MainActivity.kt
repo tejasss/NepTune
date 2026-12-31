@@ -182,11 +182,10 @@ class MainActivity : ComponentActivity(), PipHost {
                     // In the small window only the picture shows; the app is kept just as it was underneath.
                     HeldInPictureInPicture(inPip, inWindow = { isInPictureInPictureMode }) {
                     androidx.compose.foundation.layout.Box {
-                        // More than two releases behind, the app is only its update screen until it's updated.
+                        // While a critical release waits, the app is only its update screen until it's updated.
                         val required by com.opentune.data.UpdateLock.required.collectAsState()
-                        val behind by com.opentune.data.UpdateLock.behind.collectAsState()
                         LaunchedEffect(required) { if (required != null && vm.isPlaying.value) vm.togglePlayPause() }
-                        if (required != null) com.opentune.ui.settings.UpdateRequiredScreen(required!!, behind) else {
+                        if (required != null) com.opentune.ui.settings.UpdateRequiredScreen(required!!) else {
                             // A fresh install's welcome comes first; Home, built after it, starts from the picks.
                             androidx.compose.animation.AnimatedContent(
                                 ui.welcome == WelcomeState.DUE,

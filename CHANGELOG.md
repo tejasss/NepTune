@@ -10,6 +10,10 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
 
 ## [Unreleased]
 
+- Updates take fewer taps: on Android 12 and newer, once NepTune has updated itself, later updates go
+  in without Android asking again, and a notification says when it's done.
+- The app no longer stops working for being a few versions behind; only a critical update is required.
+
 ## [1.12.0] - 2026-12-31
 
 - One place for codes: scan a friend's Taste Match, a room, a channel or a TV with the same camera,

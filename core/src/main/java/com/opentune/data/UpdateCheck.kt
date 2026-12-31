@@ -259,7 +259,16 @@ object UpdateCheck {
         }
     }
 
-    private fun notify(context: Context, release: Release) {
+    private fun notify(context: Context, release: Release) = show(
+        context, com.opentune.i18n.Tr.f("NepTune {0} is out", release.version), com.opentune.i18n.Tr.f("Tap to update from {0}", BuildConfig.VERSION_NAME),
+    )
+
+    /** The app was updated while it was closed or closing; replaces the notification that offered it. */
+    internal fun notifyUpdated(context: Context) = show(
+        context, com.opentune.i18n.Tr.f("Updated to NepTune {0}", BuildConfig.VERSION_NAME), com.opentune.i18n.Tr.t("Tap to open"),
+    )
+
+    private fun show(context: Context, title: String, text: String) {
         if (!com.opentune.data.releases.NewReleases.canNotify(context)) return
         val nm = context.getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL) == null) {
@@ -273,8 +282,8 @@ object UpdateCheck {
         )
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(com.opentune.core.R.drawable.ic_stat_opentune)
-            .setContentTitle(com.opentune.i18n.Tr.f("NepTune {0} is out", release.version))
-            .setContentText(com.opentune.i18n.Tr.f("Tap to update from {0}", BuildConfig.VERSION_NAME))
+            .setContentTitle(title)
+            .setContentText(text)
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()

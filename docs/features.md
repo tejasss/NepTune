@@ -378,7 +378,8 @@ Everything NepTune does, in detail. The short version is in the [README](../READ
   hourly limit, which happens often on mobile data where many phones share
   one address, the latest release is read from the releases page instead.
   It downloads the APK for your phone's processor, checks it against the release's SHA256SUMS and hands it to
-  Android's installer. Android only installs an update signed with the same
+  Android's installer, which on Android 12 and newer usually doesn't ask again after the first time;
+  a notification says when it's in. Updates are optional unless a release is marked critical. Android only installs an update signed with the same
   key as the installed app.
 
 ## Look and feel

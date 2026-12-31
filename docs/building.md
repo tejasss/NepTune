@@ -37,6 +37,20 @@ the repository secrets `OPENTUNE_KEYSTORE_BASE64`, `OPENTUNE_KEYSTORE_PASSWORD`,
 them. Keep the same key for every release: the in-app updater can only install
 a release signed with the same key as the copy already on the phone.
 
+### Critical releases
+
+The app offers every new version, but keeps working without it. Only a **critical** release locks
+older versions to the update screen until they're updated. To make one, start a line of its notes
+(in `CHANGELOG.md`'s Unreleased section, or `docs/releases/<version>.md`) with `Critical update:`
+and say why:
+
+```
+- Critical update: fixes a bug that could delete playlists.
+```
+
+Keep it for security holes and damage to people's data. To mark or unmark a release already out, edit
+its notes on GitHub, then run the workflow by hand to publish the site's release list again.
+
 ## Project layout
 
 ```
