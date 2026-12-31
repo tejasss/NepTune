@@ -10,6 +10,10 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
 
 ## [Unreleased]
 
+- New versions are noticed sooner: within about a quarter of an hour while NepTune is open, and about an hour while
+  it's closed, instead of twice a day.
+- Updating no longer fails with a missing file when GitHub is limiting how often it can be asked.
+
 ## [1.13.4] - 2026-12-31
 
 - Get told when a friend adds you, asks for your card or sends theirs, even with NepTune closed. Turn it on in
