@@ -10,6 +10,8 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-31
+
 - Taste Match: scan a friend's code, or open their link, to see how close your tastes are and play
   a blend of both.
 - Pace mode: songs that keep step with your walk or run, by your phone's step counter or a pace you set.
