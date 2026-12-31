@@ -182,14 +182,20 @@ Everything NepTune does, in detail. The short version is in the [README](../READ
   code and sent as ephemeral events that relays don't keep. Invites open
   with a `https://tejasss.github.io/NepTune/together/#code=<code>` link or
   by typing the code; a channel's link adds its name, `&channel=<name>`.
-- **Friends and Taste Match.** Library › Friends shows a code with your name and your top artists,
-  genres and songs. A friend scans it (or opens it as a link), and sees how close your tastes
-  are, the artists and genres you share, some of yours to try, and a blend: the songs you both
-  play, then one from each of you in turn, to play or save as a playlist. NepTune then asks if
-  they'd like to share theirs back; if so, the match shows on your phone too, at once or the next
-  time you open the app. Everyone you've matched with is listed there, with your channels. There's
-  no account and no server: a card sent back travels over the same public relays rooms use, sealed
-  so only your phone can open it, and they're asked to drop it after a week. A code never says when or how
+- **Friends and Taste Match.** Library › Friends has three lists: **Friends** (you have each other's
+  card), **Followers** (they added you) and **Following** (you added them, and they don't have your card
+  yet). "Show my code" shows a code with your name and your top artists, genres and songs. Someone who
+  scans it (or opens it as a link) sees how close your tastes are, the artists and genres you share,
+  some of yours to try, and a blend: the songs you both play, then one from each of you in turn, to play
+  or save as a playlist. You're told they added you, by name only, and can follow them back, which asks
+  for their card; it comes only if they tap Share. Either side can share later or send again. What the app
+  says of a message is what it knows: waiting to send, sent, and delivered only once the other phone said
+  so. Before your name is ever sent, NepTune shows it to you and asks. You can unfollow, remove a
+  follower, block and unblock; someone who already has your card may keep it. There's no account, no
+  server and no push notification: messages travel over the same public relays rooms use, signed by the
+  sender and sealed so only the other phone can open them, relays are asked to drop them after a week, and
+  they're picked up the next time NepTune is opened. Both of you need this version for Followers to
+  work: 1.13 and older take a shared card, and don't say when they've added someone. A code never says when or how
   many times you played something, and songs and artists you've hidden stay out of it.
 - **Pace mode.** Songs in step with a walk or a run (Settings › Playback › Pace mode, or the player's "…").
   The pace is the steps your phone counts, or one you set. Each song is sped up or slowed down

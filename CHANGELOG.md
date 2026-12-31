@@ -10,6 +10,13 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
 
 ## [Unreleased]
 
+- Friends: see who added you. When someone scans your Taste Match code you find them under Followers and
+  can follow them back, and either of you can share your card, or send it again, whenever you like.
+- Friends, Followers and Following each have their own tab, with what's known of anything you sent:
+  waiting to send, sent, delivered or requested. You can unfollow, remove a follower or block someone.
+- Adding someone now sends them your name, so they know who it was. NepTune shows you the name before the
+  first time it's sent. Your artists, genres and songs still go to someone only when you tap Share.
+
 ## [1.13.0] - 2026-12-31
 
 - Friends: when a friend scans your Taste Match code they can share theirs back, so you both see the

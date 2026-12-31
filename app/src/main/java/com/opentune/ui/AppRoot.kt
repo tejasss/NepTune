@@ -292,7 +292,14 @@ fun AppRoot(vm: PlayerViewModel) {
     LaunchedEffect(Unit) { com.opentune.ui.components.QueueNotices.messages.collect { com.opentune.data.Pills.done(it) } }
     LaunchedEffect(Unit) {
         com.opentune.data.match.TasteMatches.arrivals.collect { a ->
-            com.opentune.data.Pills.info(com.opentune.i18n.Tr.f("{0} matched with you: {1}%", a.name.ifBlank { com.opentune.i18n.Tr.t("A friend") }, a.percent))
+            val who = a.name.ifBlank { com.opentune.i18n.Tr.t("A friend") }
+            com.opentune.data.Pills.info(
+                when (a.kind) {
+                    com.opentune.data.match.TasteMatches.Arrival.Kind.FOLLOW -> com.opentune.i18n.Tr.f("{0} added you", who)
+                    com.opentune.data.match.TasteMatches.Arrival.Kind.REQUEST -> com.opentune.i18n.Tr.f("{0} wants to follow you back", who)
+                    com.opentune.data.match.TasteMatches.Arrival.Kind.MATCH -> com.opentune.i18n.Tr.f("{0} matched with you: {1}%", who, a.percent)
+                },
+            )
         }
     }
     LaunchedEffect(Unit) { com.opentune.playback.SmartShuffle.notices.collect { com.opentune.data.Pills.info(it) } }
@@ -995,11 +1002,11 @@ fun AppRoot(vm: PlayerViewModel) {
                             com.opentune.ui.together.TogetherScreen(content, entry.arguments?.getString("code"), onBack = { nav.popBackStack() }, channel = entry.arguments?.getString("channel"))
                         }
                         page("match?link={link}", listOf(navArgument("link") { type = NavType.StringType; nullable = true; defaultValue = null })) { e ->
-                            com.opentune.ui.match.TasteMatchScreen(content, e.arguments?.getString("link"), onBack = { nav.popBackStack() }, onOpen = { id -> pages.open("match/$id") })
+                            com.opentune.ui.match.TasteMatchScreen(content, e.arguments?.getString("link"), onBack = { nav.popBackStack() }, onOpen = { key -> pages.open("match/${Uri.encode(key)}") })
                         }
-                        page("match/{id}", listOf(navArgument("id") { type = NavType.IntType })) { e ->
+                        page("match/{who}", listOf(navArgument("who") { type = NavType.StringType })) { e ->
                             // Only while it's the page showing: a match removed leaves on its own (as a smart playlist does).
-                            com.opentune.ui.match.TasteFriendScreen(e.arguments?.getInt("id") ?: 0, content, actions, onBack = { if (nav.currentBackStackEntry == e) nav.popBackStack() },
+                            com.opentune.ui.match.TasteFriendScreen(e.arguments?.getString("who").orEmpty(), content, actions, onBack = { if (nav.currentBackStackEntry == e) nav.popBackStack() },
                                 onOpenPlaylist = { copy -> pages.open("playlist/${Uri.encode(copy)}") }, onTogether = { pages.open("together") })
                         }
                         page("pace") { com.opentune.ui.pace.PaceScreen(content, actions, onBack = { nav.popBackStack() }) }
