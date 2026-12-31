@@ -63,6 +63,7 @@ class Haptics internal constructor(private val view: View, private val strength:
 
     /** The patterns from the phone's own primitives, when it has them all. */
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.S)
+    @android.annotation.SuppressLint("WrongConstant") // The primitives are the ones named below; lint can't follow them through the list.
     private fun patternComposition(v: Vibrator, p: Pattern, s: Float): VibrationEffect? {
         val steps: List<Triple<Int, Float, Int>> = when (p) {
             // Three quick ticks, each a little stronger: cards riffling.
@@ -132,6 +133,7 @@ class Haptics internal constructor(private val view: View, private val strength:
     }
 
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.S)
+    @android.annotation.SuppressLint("WrongConstant") // The primitives are the ones named below; lint can't follow them through the list.
     private fun cueComposition(v: Vibrator, c: Cue, s: Float): VibrationEffect? {
         val tick = VibrationEffect.Composition.PRIMITIVE_TICK
         val low = VibrationEffect.Composition.PRIMITIVE_LOW_TICK
