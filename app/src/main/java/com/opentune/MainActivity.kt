@@ -185,7 +185,8 @@ class MainActivity : ComponentActivity(), PipHost {
                         // While a critical release waits, the app is only its update screen until it's updated.
                         val required by com.opentune.data.UpdateLock.required.collectAsState()
                         LaunchedEffect(required) { if (required != null && vm.isPlaying.value) vm.togglePlayPause() }
-                        if (required != null) com.opentune.ui.settings.UpdateRequiredScreen(required!!) else {
+                        val critical = required
+                        if (critical != null) com.opentune.ui.settings.UpdateRequiredScreen(critical) else {
                             // A fresh install's welcome comes first; Home, built after it, starts from the picks.
                             androidx.compose.animation.AnimatedContent(
                                 ui.welcome == WelcomeState.DUE,
