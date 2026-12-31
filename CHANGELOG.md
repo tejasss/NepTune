@@ -10,6 +10,8 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
 
 ## [Unreleased]
 
+## [1.13.4] - 2026-12-31
+
 - Get told when a friend adds you, asks for your card or sends theirs, even with NepTune closed. Turn it on in
   Friends. Google only carries a signal that something came, never who or what.
 - Online backup: an encrypted copy of your library, history and settings that you can bring to a new phone
