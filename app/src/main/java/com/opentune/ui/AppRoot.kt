@@ -671,11 +671,15 @@ fun AppRoot(vm: PlayerViewModel) {
     LaunchedEffect(Unit) { com.opentune.ui.components.Opening.played = true }
 
     // Every page's account button opens the account menu, which leads here.
+    var scanningCode by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val scanCode: () -> Unit = remember { { scanningCode = true } }
+    if (scanningCode) com.opentune.ui.account.CodesDialog({ scanningCode = false })
     val accountMenu = remember(nav) {
         com.opentune.ui.components.AccountMenuNav(
             addAccount = { pages.open("login") },
             manageAccounts = { pages.open("settings?page=account") },
             settings = { pages.open("settings") },
+            scan = scanCode,
         )
     }
     // The tab pages' top-right pill (their own buttons and the account), held by the shell so it
@@ -866,6 +870,7 @@ fun AppRoot(vm: PlayerViewModel) {
                                 onAddToQueue = vm::addToQueue,
                                 onBrowse = { item: BrowseItem -> nav.openBrowse(item.browseId, item.type) },
                                 onRecognize = { pages.open("recognize") },
+                                onScan = scanCode,
                                 onOpenList = { list ->
                                     list.playlistId?.let { pages.open("playlist/${Uri.encode(it)}") } ?: list.browseId?.let { nav.openBrowse(it) }
                                 },

@@ -62,7 +62,7 @@ import java.util.concurrent.Executors
  * is read. Asks for the camera when it opens; without it, says so.
  */
 @Composable
-fun QrScannerDialog(onDismiss: () -> Unit, hint: String = "Point the camera at the code on the TV.", onCode: (String) -> Unit) {
+fun QrScannerDialog(onDismiss: () -> Unit, hint: String = "Point the camera at the code on the TV.", /** Shows this phone's own codes instead. */ onMine: (() -> Unit)? = null, onCode: (String) -> Unit) {
     val context = LocalContext.current
     var allowed by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var refused by remember { mutableStateOf(false) }
@@ -95,6 +95,7 @@ fun QrScannerDialog(onDismiss: () -> Unit, hint: String = "Point the camera at t
                     color = Color.White,
                     textAlign = TextAlign.Center,
                 )
+                if (onMine != null) SheetButton("Show my code", onClick = onMine, tone = com.opentune.ui.components.SheetTone.Primary)
                 SheetButton("Cancel", onClick = onDismiss)
             }
         }

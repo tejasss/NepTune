@@ -60,6 +60,8 @@ class AccountMenuNav(
     /** Settings, open on its Account & integrations page. */
     val manageAccounts: () -> Unit,
     val settings: () -> Unit,
+    /** The camera for any NepTune code, and this phone's own to show. */
+    val scan: (() -> Unit)? = null,
 )
 
 /** Null outside the app shell (a test, a preview): the button then just opens Settings. */
@@ -69,7 +71,7 @@ val LocalAccountMenu = staticCompositionLocalOf<AccountMenuNav?> { null }
 The account button's menu, from the button it was opened from: the card is set down
 with its top corner on the button's own, covering it as it grows out of it. Inside:
 the accounts on this phone with a tick on the one in use (tap another to switch),
-then Add account, Manage accounts and Settings.
+then Add account, Manage accounts, Scan or show a code and Settings.
  */
 @Composable
 fun AccountMenu(nav: AccountMenuNav, anchor: androidx.compose.ui.geometry.Rect? = null, onDismiss: () -> Unit) {
@@ -168,6 +170,7 @@ fun AccountMenu(nav: AccountMenuNav, anchor: androidx.compose.ui.geometry.Rect? 
                         }
                         MenuLine(ImageVector.vectorResource(AppIcons.Add), if (signedIn) "Add account" else "Sign in") { close(); nav.addAccount() }
                         if (signedIn) MenuLine(ImageVector.vectorResource(AppIcons.ManageAccounts), "Manage accounts") { close(); nav.manageAccounts() }
+                        nav.scan?.let { scan -> MenuLine(ImageVector.vectorResource(AppIcons.QrCodeScanner), "Scan or show a code") { close(); scan() } }
                         MenuLine(ImageVector.vectorResource(AppIcons.Settings), "Settings") { close(); nav.settings() }
                     }
                 }

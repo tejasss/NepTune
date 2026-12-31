@@ -9,7 +9,7 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <!-- Naming a song playing nearby; only asked for when that's used. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- Scanning a TV's sign-in code in the app; only asked for when that's used. -->
+    <!-- Scanning a code in the app (a friend's, a room's, a TV's); only asked for when that's used. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Approximate only: used once to find radio stations nearby, never kept. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />

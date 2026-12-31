@@ -114,7 +114,10 @@ internal fun InviteSheet(code: RoomCode, hosting: Boolean, channel: String? = nu
                 Box(
                     Modifier.size(140.dp).clip(AppShapes.large).background(Color.White).padding(12.dp),
                     contentAlignment = Alignment.Center,
-                ) { QrCode(code.link, Modifier.fillMaxSize()) }
+                ) {
+                    // A channel's carries its name, as its link does.
+                    QrCode(if (channel != null) com.opentune.data.together.Channels.link(code, channel) else code.link, Modifier.fillMaxSize())
+                }
             }
         }
     }

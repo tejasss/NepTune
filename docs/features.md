@@ -197,6 +197,12 @@ Everything NepTune does, in detail. The short version is in the [README](../READ
   your own favourites. The pace holds through a stop at the lights and moves once your steps
   settle somewhere new. It waits while you're in a room or casting, and bit-perfect output takes
   no change of speed. Steps are only counted while music plays, and are never kept or sent.
+- **One place for codes.** The scan button in Search, "Scan or show a code" in the account menu on
+  any page, and the ones on Taste Match and Listen together all open the same camera, inside the
+  app, which takes any NepTune code: a friend's Taste Match, a room, a channel, a TV, watch or web
+  player to sign in, or a link to music. "Show my code" flips it round to yours: the room or
+  channel you're in, your Taste Match and your saved channels, to be scanned or sent as a link.
+  The camera is only asked for when you scan, and nothing it sees is kept.
 - **Picks up where you left off.** The queue, song and position come back
   at launch, paused, without fetching anything until you press play.
 - **Home-screen widget.** Cover, title and artist, with previous,

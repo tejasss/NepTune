@@ -102,7 +102,7 @@ private val THEIRS = Color(0xFFFF7A5C)
 
 /** This phone's card, made again as its listening, likes, name and artists' genres change; null while it's first made. */
 @Composable
-private fun rememberMyCard(): TasteCard? {
+internal fun rememberMyCard(): TasteCard? {
     val records by History.records.collectAsState()
     val liked by LibraryStore.liked.collectAsState()
     val hidden by LibraryStore.hidden.collectAsState()
@@ -136,10 +136,7 @@ fun TasteMatchScreen(contentPadding: PaddingValues, incoming: String?, onBack: (
         TasteMatches.Added.Unreadable -> Pills.error(Tr.t("That isn't a Taste Match code, or part of it is missing"), context)
     }
     LaunchedEffect(incoming) { if (incoming != null && !taken) { taken = true; take(incoming) } }
-    if (scanning) com.opentune.ui.account.QrScannerDialog(onDismiss = { scanning = false }, hint = "Point the camera at your friend's code.") { text ->
-        scanning = false
-        take(text)
-    }
+    if (scanning) com.opentune.ui.account.CodesDialog({ scanning = false }, taste = ::take)
     TasteMatchPage(
         mine, friends, contentPadding, onBack, onOpen,
         onScan = {
