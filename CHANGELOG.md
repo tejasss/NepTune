@@ -19,6 +19,8 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
   save, and shows its songs in a browser for friends without it.
 - Adding friends and answering them is quicker and more reliable.
 
+## [1.13.3] - 2026-12-31
+
 - Friend links are short now. Send link makes one that fits on a line or two and works for about a month.
   Your card is encrypted on your phone first, and the key is only in the link, so NepTune's server can't
   read it. Without a connection you get the long link, as before.
