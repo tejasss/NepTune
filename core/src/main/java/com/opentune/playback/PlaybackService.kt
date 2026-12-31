@@ -66,7 +66,6 @@ import com.opentune.data.settings.bitPerfectMode
 import com.opentune.playback.dsp.DspAudioProcessor
 import com.opentune.playback.dsp.DspParams
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.CoroutineScope
@@ -115,6 +114,14 @@ class PlaybackService : MediaLibraryService() {
 
     /** What's heard of each song: history, scrobbles, and what the queue learns from it. */
     private val listening = ListenTracker(scope, player = { mediaSession?.player }, analyzer = { mixAnalyzer })
+
+    /** Each song's loudness gain, and the phone's own effects. */
+    private val loudness = Loudness(
+        this, scope,
+        player = { mediaSession?.player as? ExoPlayer },
+        selectedUri = ::selectedUri,
+        stillChoosing = { uri -> startupToken(uri)?.let { startupSelections[it]?.selected == null } == true },
+    )
 
     private var castMirror: CastMirror? = null
     private val callHold = CallHold()
@@ -404,7 +411,7 @@ class PlaybackService : MediaLibraryService() {
                     startupSelections[token] = selection
                     val resolved = runBlocking { selection.resolve(spec) }
                     scope.launch {
-                        updateExternalStats(); applyLoudness()
+                        updateExternalStats(); loudness.applyGain()
                         if (selection.selected?.let(::externalStreamKeyOf) == null) lookAgainPreloaded(token, mediaItem)
                     }
                     resolved
@@ -592,7 +599,7 @@ class PlaybackService : MediaLibraryService() {
                 .distinctUntilChanged().collect { recheckExternal(player) }
         }
         scope.launch {
-            AppSettings.playback.map { Triple(it.loudnessNormalization, it.normalizeOnSpeaker, it.volumeLevel) }.distinctUntilChanged().collect { applyLoudness() }
+            AppSettings.playback.map { Triple(it.loudnessNormalization, it.normalizeOnSpeaker, it.volumeLevel) }.distinctUntilChanged().collect { loudness.applyGain() }
         }
         scope.launch {
             AppSettings.playback.map { Triple(it.preloadUpcoming, it.preloadBoostOnWifi, it.losslessPreload) }.distinctUntilChanged().collect { (preload, _, _) ->
@@ -604,7 +611,7 @@ class PlaybackService : MediaLibraryService() {
 
         scope.launch { runSleepTimer(player) }
         scope.launch {
-            AppSettings.playback.map { it.systemEffects }.distinctUntilChanged().collect { openEffectSession(player.audioSessionId) }
+            AppSettings.playback.map { it.systemEffects }.distinctUntilChanged().collect { loudness.openEffectSession(player.audioSessionId) }
         }
         // The Discord card follows the song, its place and whether it's playing.
         player.addListener(object : Player.Listener {
@@ -652,7 +659,7 @@ class PlaybackService : MediaLibraryService() {
                 tail.setAudioSessionId(session)
                 var enhancer: LoudnessEnhancer? = null
                 val level = {
-                    val mb = tail.currentMediaItem?.let(::loudnessMbFor)
+                    val mb = tail.currentMediaItem?.let(loudness::gainFor)
                     if (mb != null) {
                         val e = enhancer ?: runCatching { LoudnessEnhancer(session) }.getOrNull()?.also { enhancer = it }
                         e?.let { runCatching { it.setTargetGain(mb); it.enabled = true } }
@@ -661,7 +668,7 @@ class PlaybackService : MediaLibraryService() {
                     }
                     Unit
                 }
-                val effects = AppSettings.playback.value.systemEffects && effectSession != C.AUDIO_SESSION_ID_UNSET
+                val effects = AppSettings.playback.value.systemEffects && loudness.effectsOpen
                 if (effects) sendBroadcast(
                     Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
                         .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, session)
@@ -729,7 +736,7 @@ class PlaybackService : MediaLibraryService() {
             busy = { swapRamping || swappingTo != null },
             silentMs = { dsp.meterRate.takeIf { it > 0 }?.let { rate -> dsp.silentFrames * 1000 / rate } ?: 0L },
             heardSilentMs = { dsp.heardSilentMs },
-            levelled = { a, b -> loudnessMbFor(a) != null && loudnessMbFor(b) != null },
+            levelled = { a, b -> loudness.gainFor(a) != null && loudness.gainFor(b) != null },
             durationOf = { it.toSong().durationMillis() },
             beforeMix = {
                 if (upgradeJob?.isActive == true && !swapRamping && swappingTo == null) {
@@ -1404,12 +1411,11 @@ class PlaybackService : MediaLibraryService() {
         crossfade = null
         castMirror?.detach(resume = false)
         castMirror = null
-        closeEffectSession()
+        loudness.closeEffectSession()
         listening.finish()
         // The listen just finished, and anything else not yet saved, before the process goes.
         com.opentune.data.Core.flush()
-        loudnessEnhancer?.release()
-        loudnessEnhancer = null
+        loudness.release()
         audioManager?.unregisterAudioDeviceCallback(deviceCallback)
         audioManager?.unregisterAudioPlaybackCallback(otherAudioCallback)
         resumeCheck?.cancel()
@@ -1743,7 +1749,7 @@ class PlaybackService : MediaLibraryService() {
             val swap = mediaItem != null && (mediaItem.mediaId == swappingTo || mediaItem.mediaId == healingVideoTo)
             // A quality switch says what's playing once the new stream really is (see swapToUpgrade).
             if (!swap) updateExternalStats()
-            applyLoudness()
+            loudness.applyGain()
             if (!swap) {
                 warmJob?.cancel()
                 scheduleUpgrade()
@@ -1807,7 +1813,7 @@ class PlaybackService : MediaLibraryService() {
                 healVideoMode()
                 // The figure arrives with the stream; on a first play it's
                 // only known once the track has resolved.
-                applyLoudness()
+                loudness.applyGain()
                 if (mediaSession?.player?.currentMediaItem?.localConfiguration?.uri?.let(::startupToken) != null && upgradeJob?.isActive != true) scheduleUpgrade()
             }
         }
@@ -1837,10 +1843,9 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onAudioSessionIdChanged(audioSessionId: Int) {
-            loudnessEnhancer?.release()
-            loudnessEnhancer = null
-            openEffectSession(audioSessionId)
-            applyLoudness()
+            loudness.release()
+            loudness.openEffectSession(audioSessionId)
+            loudness.applyGain()
         }
 
         /** A radio station names the song on air (ICY); shown as the station's second line. */
@@ -1868,129 +1873,12 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    // ---- Loudness ----------------------------------------------------------------
+    // ---- Blends and fades ---------------------------------------------------------
 
     private var crossfade: Crossfade? = null
     /** Reads songs' audio: for Automix's blends, and for how songs sound (see SongTraitStore). */
     private var mixAnalyzer: com.opentune.playback.mix.MixAnalyzer? = null
     private var transportFades: TransportFades? = null
-
-    private var loudnessEnhancer: LoudnessEnhancer? = null
-    private var loudnessSession = C.AUDIO_SESSION_ID_UNSET
-
-    /**
-     * Loudness normalization the way YouTube does it: one fixed gain per
-     * track, from YouTube's own measurement of that track ([StreamResolver.loudnessDbFor]),
-     * applied with the platform's LoudnessEnhancer. Loud masters come down to
-     * the reference and quiet ones come up a little (at most +3 dB), with no
-     * pumping and nothing touching the peaks in between. Without a figure, or
-     * with the setting off, the gain is zero and the effect is off.
-     */
-    /**
-     * Tells the system a music session is open, so the phone's own sound
-     * effects (Dolby Atmos, Samsung's SoundAlive and Adapt Sound, the system
-     * equalizer and similar) attach to this app the way they do to the stock
-     * players. Without this many phones leave OpenTune unprocessed and it
-     * sounds flatter and quieter next to other apps.
-     */
-    private var effectSession = C.AUDIO_SESSION_ID_UNSET
-
-    private fun openEffectSession(session: Int) {
-        PhoneEqualizer.session = session
-        if (!AppSettings.playback.value.systemEffects || BitPerfectUsb.active) return closeEffectSession()
-        if (session == C.AUDIO_SESSION_ID_UNSET || session == effectSession) return
-        closeEffectSession()
-        effectSession = session
-        sendBroadcast(
-            Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
-                .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, session)
-                .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
-                .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC),
-        )
-    }
-
-    private fun closeEffectSession() {
-        if (effectSession == C.AUDIO_SESSION_ID_UNSET) return
-        sendBroadcast(
-            Intent(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION)
-                .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, effectSession)
-                .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName),
-        )
-        effectSession = C.AUDIO_SESSION_ID_UNSET
-    }
-
-    private var loudnessRetry: Job? = null
-    /** The loudness gain on the playing song, for a crossfade tail playing it out. */
-    private var appliedLoudnessMb: Int? = null
-
-    /**
-     * The loudness gain, in millibels, normalization gives [item] when it plays, or null
-     * when it gets none (normalization off, bit-perfect, a lossless file, or YouTube's
-     * figure for it not known yet). The same reckoning as [applyLoudness].
-     */
-    private fun loudnessMbFor(item: MediaItem): Int? {
-        val pb = AppSettings.playback.value
-        if (!pb.loudnessNormalization || BitPerfectUsb.active) return null
-        val lossless = item.localConfiguration?.uri?.let(::selectedUri)?.let(::externalStreamKeyOf) != null
-        if (lossless) return null
-        val id = item.mediaId
-        val db = StreamResolver.loudnessDbFor(id) ?: Downloads.loudnessFor(id) ?: return null
-        val speakerHold = !pb.normalizeOnSpeaker && onPhoneSpeaker()
-        return (loudnessGainDb(db, pb.volumeLevel, speakerHold) * 100).roundToInt().coerceIn(MIN_LOUDNESS_GAIN_MB, MAX_LOUDNESS_GAIN_MB)
-    }
-
-    private fun applyLoudness() {
-        val player = mediaSession?.player as? ExoPlayer ?: return
-        val session = player.audioSessionId
-        if (session == C.AUDIO_SESSION_ID_UNSET) return
-        openEffectSession(session)
-        val id = player.currentMediaItem?.mediaId
-        val rawUri = player.currentMediaItem?.localConfiguration?.uri
-        val pendingSelection = rawUri?.let(::startupToken)?.let { startupSelections[it]?.selected == null } == true
-        val lossless = rawUri?.let(::selectedUri)?.let(::externalStreamKeyOf) != null
-        // YouTube's gain belongs to its own master, not the external FLAC.
-        val db = if (lossless) null else id?.let { StreamResolver.loudnessDbFor(it) ?: Downloads.loudnessFor(it) }
-        // A track playing from the cache never resolved, so its figure may not
-        // be known yet. Look it up once, a moment in, then apply it.
-        loudnessRetry?.cancel()
-        if (!lossless && !pendingSelection && db == null && id != null && isYouTubeId(id) && AppSettings.playback.value.loudnessNormalization) {
-            loudnessRetry = scope.launch {
-                delay(LOUDNESS_RETRY_MS)
-                withContext(Dispatchers.IO) { runCatching { StreamResolver.resolve(id) } }
-                if (player.currentMediaItem?.mediaId == id && StreamResolver.loudnessDbFor(id) != null) applyLoudness()
-            }
-        }
-        // On the phone's own speaker, levelling only takes the loud masters
-        // down, and a small speaker needs every dB; there it waits for headphones.
-        val pb = AppSettings.playback.value
-        val speakerHold = pb.loudnessNormalization && !pb.normalizeOnSpeaker && onPhoneSpeaker()
-        NerdStats.onLoudnessOffOnSpeaker(speakerHold)
-        val on = pb.loudnessNormalization && db != null && !BitPerfectUsb.active
-        val enhancer = loudnessEnhancer?.takeIf { loudnessSession == session }
-            ?: runCatching { LoudnessEnhancer(session) }
-                .onFailure { Log.w(TAG, "LoudnessEnhancer unavailable", it) }
-                .getOrNull()
-                ?.also {
-                    loudnessEnhancer?.release()
-                    loudnessEnhancer = it
-                    loudnessSession = session
-                }
-            ?: return
-        runCatching {
-            if (on) {
-                val gainMb = (loudnessGainDb(db!!, pb.volumeLevel, speakerHold) * 100).roundToInt().coerceIn(MIN_LOUDNESS_GAIN_MB, MAX_LOUDNESS_GAIN_MB)
-                enhancer.setTargetGain(gainMb)
-                enhancer.enabled = true
-                appliedLoudnessMb = gainMb
-                NerdStats.onLoudnessGain(gainMb / 100f)
-            } else {
-                enhancer.setTargetGain(0)
-                enhancer.enabled = false
-                appliedLoudnessMb = null
-                NerdStats.onLoudnessGain(null)
-            }
-        }.onFailure { Log.w(TAG, "Couldn't apply loudness gain", it) }
-    }
 
     private val artistCredits = LinkedHashMap<String, com.opentune.data.model.Song>()
     private var artistCreditJob: Pair<String, Job>? = null
@@ -2841,7 +2729,7 @@ class PlaybackService : MediaLibraryService() {
             // If the player updates the item in place there's no transition to clear this.
             scope.launch { delay(2_000); if (swappingTo == id) swappingTo = null }
             player.replaceMediaItem(index, next)
-            applyLoudness()
+            loudness.applyGain()
             if (player.currentMediaItemIndex != index || player.currentPosition < position - 1_000) player.seekTo(index, position)
             if (!awaitUpgradeReady(player, next)) {
                 restoreFailedUpgrade(player, index, original, next, position)
@@ -2970,7 +2858,7 @@ class PlaybackService : MediaLibraryService() {
             swappingTo = id
             scope.launch { delay(4_000); if (swappingTo == id) swappingTo = null }
             player.replaceMediaItem(index, next)
-            applyLoudness()
+            loudness.applyGain()
             player.seekTo(index, bridge.currentPosition + BRIDGE_SEEK_LEAD_MS)
             if (!awaitUpgradeReady(player, next)) {
                 restoreFailedUpgrade(player, index, original, next, bridge.currentPosition)
@@ -3418,9 +3306,9 @@ class PlaybackService : MediaLibraryService() {
         BitPerfectUsb.setJack(mode == com.opentune.data.settings.BitPerfectOutput.HEADPHONE_JACK)
         BitPerfectUsb.setWanted(mode == com.opentune.data.settings.BitPerfectOutput.USB_ANDROID || mode == com.opentune.data.settings.BitPerfectOutput.HEADPHONE_JACK)
         com.opentune.playback.nativeout.UsbDirect.setWanted(mode == com.opentune.data.settings.BitPerfectOutput.USB_DIRECT)
-        applyLoudness()
+        loudness.applyGain()
         val player = mediaSession?.player as? ExoPlayer ?: return
-        openEffectSession(player.audioSessionId)
+        loudness.openEffectSession(player.audioSessionId)
         val changed = exclusiveWas != null && exclusiveWas != mode
         exclusiveWas = mode
         if (reopen && (changed || mode != com.opentune.data.settings.BitPerfectOutput.OFF)) reopenOutput(player)
@@ -3720,7 +3608,7 @@ class PlaybackService : MediaLibraryService() {
             swappingTo = item.mediaId
             player.replaceMediaItem(index, item.buildUpon().setUri(fallbackUri(item.mediaId, stalled)).setMimeType(null).build())
             updateExternalStats()
-            applyLoudness()
+            loudness.applyGain()
             player.seekTo(index, at)
             player.prepare()
             PlaybackRequests.report("The better stream kept stopping, so this song went back to the one before it")
@@ -3763,7 +3651,7 @@ class PlaybackService : MediaLibraryService() {
             swappingTo = item.mediaId
             player.replaceMediaItem(index, item.buildUpon().setUri(videoStreamUri(item.mediaId, videoStepOf(uri) + 1)).build())
             updateExternalStats()
-            applyLoudness()
+            loudness.applyGain()
             player.seekTo(index, at)
             player.prepare()
             PlaybackRequests.report("The video kept stopping, so its quality stepped down to match the connection")
@@ -3852,7 +3740,7 @@ class PlaybackService : MediaLibraryService() {
             val position = player.currentPosition
             player.replaceMediaItem(index, item.buildUpon().setUri(android.net.Uri.fromFile(file)).setMimeType(null).build())
             updateExternalStats()
-            applyLoudness()
+            loudness.applyGain()
             player.seekTo(index, position)
             player.prepare()
             return
@@ -3922,7 +3810,7 @@ class PlaybackService : MediaLibraryService() {
             swappingTo = mediaId
             player.replaceMediaItem(index, item.buildUpon().setUri(back).setMimeType(null).build())
             updateExternalStats()
-            applyLoudness()
+            loudness.applyGain()
             player.seekTo(index, position)
             player.prepare()
             return
@@ -3936,7 +3824,7 @@ class PlaybackService : MediaLibraryService() {
             swappingTo = mediaId
             player.replaceMediaItem(index, item.buildUpon().setUri(fallbackUri(mediaId, uri)).setMimeType(null).build())
             updateExternalStats()
-            applyLoudness()
+            loudness.applyGain()
             player.seekTo(index, position)
             player.prepare()
             upgradeAgainSoon(mediaId)
@@ -3997,8 +3885,6 @@ class PlaybackService : MediaLibraryService() {
         /** How long another device's session waits for this phone's player to start after a hand-over. */
         const val HAND_OVER_WAIT_MS = 4_000L
 
-        /** Bounds on the loudness gain, in millibels: down 15 dB, up 3 dB at most. */
-        const val LOUDNESS_RETRY_MS = 6_000L
         /**
          * The volume broadcast comes from the system, so the receiver is
          * exported; a spoofed one only makes the gain re-read the real volume.
@@ -4123,8 +4009,6 @@ class PlaybackService : MediaLibraryService() {
         /** How much of a song ahead's FLAC is fetched before it plays, unless the whole of it is asked for. */
         const val FLAC_START_AHEAD_MS = 10_000L
         const val BACK_BUFFER_MS = 30_000
-        const val MIN_LOUDNESS_GAIN_MB = -1500
-        const val MAX_LOUDNESS_GAIN_MB = 900
 
         /** Standard preload duration ahead (10s baseline on mobile data). */
         const val PRELOAD_STANDARD_US = 10_000_000L
@@ -4149,16 +4033,3 @@ class PlaybackService : MediaLibraryService() {
         const val WARM_TTL_MS = 15 * 60 * 1000L
     }
 }
-
-/**
- * The gain, in dB, for a song YouTube measured at [loudnessDb] against its
- * reference: brought to the reference, moved by [level]'s offset, and lifted
- * no more than its cap. With [speakerHold] (the phone speaker, normalization
- * held off there) it's never negative: a song is only lifted, never cut.
- */
-internal fun loudnessGainDb(loudnessDb: Double, level: com.opentune.data.settings.VolumeLevel, speakerHold: Boolean): Double {
-    val target = (-loudnessDb + level.offsetDb).coerceAtMost(level.maxGainDb.toDouble())
-    return if (speakerHold) target.coerceAtLeast(0.0) else target
-}
-
-
