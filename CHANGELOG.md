@@ -10,6 +10,11 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-31
+
+- feat: Listen together is easier to find and to follow
+- fix: channel invites share one tappable web link
+
 ## [1.9.0] - 2026-12-30
 
 - NepTune has a new home on GitHub: updates and links now come from there.

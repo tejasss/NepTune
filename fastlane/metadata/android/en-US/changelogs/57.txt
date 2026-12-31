@@ -1,0 +1,2 @@
+• feat: Listen together is easier to find and to follow
+• fix: channel invites share one tappable web link
