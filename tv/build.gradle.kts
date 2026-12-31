@@ -88,9 +88,9 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     // Cover colours: the quantizer that finds an image's main colours.
     implementation("com.materialkolor:material-kolor:4.0.0")
-    implementation("androidx.activity:activity-compose:1.9.3")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    implementation("androidx.activity:activity-compose:1.13.1")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
     implementation("io.coil-kt.coil3:coil-compose:3.0.4")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.0.4")
     // The sign-in code on the screen: drawn from this, read by the phone.

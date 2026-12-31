@@ -108,7 +108,7 @@ dependencies {
     // The apps use these types directly too, so they're passed on.
     api("androidx.core:core-ktx:1.15.0")
     api("androidx.work:work-runtime-ktx:2.10.1")
-    api("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    api("androidx.lifecycle:lifecycle-runtime-ktx:2.10.0")
 
     // ---- Media playback: Media3 / ExoPlayer ----
     api("androidx.media3:media3-exoplayer:1.11.0")
