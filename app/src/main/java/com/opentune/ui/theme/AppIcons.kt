@@ -170,6 +170,7 @@ internal object AppIcons {
     val RadioButtonChecked = R.drawable.symbol_radio_button_checked
     val RadioButtonUnchecked = R.drawable.symbol_radio_button_unchecked
     val Refresh = R.drawable.symbol_refresh_rounded
+    val Remove = R.drawable.symbol_remove_rounded
     val RemoveCircleOutline = R.drawable.symbol_do_not_disturb_on_outline_rounded
     val Reorder = R.drawable.symbol_reorder_rounded
     val Repeat = R.drawable.symbol_repeat_rounded

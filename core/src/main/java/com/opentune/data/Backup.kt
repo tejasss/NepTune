@@ -2,6 +2,7 @@ package com.opentune.data
 
 import com.opentune.data.history.History
 import com.opentune.data.library.LibraryStore
+import com.opentune.data.match.TasteMatches
 import com.opentune.data.podcasts.Podcasts
 import com.opentune.data.radio.Radio
 import com.opentune.data.releases.NewReleases
@@ -26,6 +27,7 @@ object Backup {
         Part("podcasts", { Podcasts.exportJson() }, { Podcasts.importJson(it) }),
         Part("followedArtists", { NewReleases.exportJson() }, { NewReleases.importJson(it) }),
         Part("radio", { Radio.exportJson() }, { Radio.importJson(it) }),
+        Part("tasteMatch", { TasteMatches.exportJson() }, { TasteMatches.importJson(it) }),
     )
 
     fun export(): JsonObject = buildJsonObject {

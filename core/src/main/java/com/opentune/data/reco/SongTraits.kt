@@ -31,7 +31,7 @@ data class SongTraits(
             bpm = when {
                 bpm == null -> other.bpm
                 other.bpm == null -> bpm
-                else -> (bpm * reads + other.bpm * other.reads) / n
+                else -> meet(bpm, reads, other.bpm, other.reads)
             },
             camelot = camelot ?: other.camelot,
             minor = minor ?: other.minor,
@@ -42,6 +42,19 @@ data class SongTraits(
 
     companion object {
         private const val MAX_READS = 8
+
+        /**
+         * Two readings of one song's tempo as one. A beat is easily heard at half or double its
+         * speed, so the second is brought to the first's before they're averaged (80 and 160 are
+         * one tempo, not 120); two that still differ aren't, and the one read more often stands.
+         */
+        internal fun meet(a: Float, readsA: Int, b: Float, readsB: Int): Float {
+            val (main, other) = if (readsB > readsA) b to a else a to b
+            val same = listOf(other, other * 2, other / 2).minBy { abs(ln(it.toDouble() / main)) }
+            if (abs(same / main - 1f) > 0.06f) return main
+            val (nMain, nOther) = if (readsB > readsA) readsB to readsA else readsA to readsB
+            return (main * nMain + same * nOther) / (nMain + nOther)
+        }
 
         /**
          * 0..1: how far apart two tempos feel. Half and double time count as close (a song at 70

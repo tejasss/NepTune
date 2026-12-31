@@ -32,9 +32,23 @@ class SoundEffects(private val player: ExoPlayer) {
 
     private var reverb: PresetReverb? = null
 
+    private var settings = SoundSettings()
+    /** How much faster than [settings] ask, for Pace mode; the pitch stays. */
+    private var pace = 1f
+
     fun apply(settings: SoundSettings) {
-        player.playbackParameters = PlaybackParameters(settings.speed, settings.pitch)
+        this.settings = settings
+        applySpeed()
         applyReverb(settings.reverb)
+    }
+
+    fun setPace(pace: Float) {
+        this.pace = pace
+        applySpeed()
+    }
+
+    private fun applySpeed() {
+        player.playbackParameters = PlaybackParameters(settings.speed * pace, settings.pitch)
     }
 
     fun release() {

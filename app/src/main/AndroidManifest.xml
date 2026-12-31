@@ -13,6 +13,9 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Approximate only: used once to find radio stations nearby, never kept. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Pace mode: matching songs to your steps; only asked for when that's used. -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-feature android:name="android.hardware.sensor.stepdetector" android:required="false" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- Downloads run as a WorkManager foreground job. -->
@@ -158,6 +161,19 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="tejasss.github.io" android:pathPrefix="/NepTune/together/" />
+            </intent-filter>
+            <!-- A friend's Taste Match card: opentune://match/<card>, or the web link it is sent as. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="opentune" android:host="match" />
+            </intent-filter>
+            <intent-filter tools:ignore="AppLinkWarning">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="tejasss.github.io" android:pathPrefix="/NepTune/match/" />
             </intent-filter>
             <!-- "Play … on OpenTune" from the Assistant. -->
             <intent-filter>

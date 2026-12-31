@@ -10,6 +10,8 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
@@ -60,7 +62,7 @@ import java.util.concurrent.Executors
  * is read. Asks for the camera when it opens; without it, says so.
  */
 @Composable
-fun QrScannerDialog(onDismiss: () -> Unit, onCode: (String) -> Unit) {
+fun QrScannerDialog(onDismiss: () -> Unit, hint: String = "Point the camera at the code on the TV.", onCode: (String) -> Unit) {
     val context = LocalContext.current
     var allowed by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var refused by remember { mutableStateOf(false) }
@@ -87,7 +89,7 @@ fun QrScannerDialog(onDismiss: () -> Unit, onCode: (String) -> Unit) {
                 Text(
                     when {
                         refused -> "NepTune needs the camera to scan the code. Allow it in the phone's settings, or scan the code with the phone's own camera app."
-                        else -> "Point the camera at the code on the TV."
+                        else -> hint
                     },
                     style = MaterialTheme.typography.bodyLarge,
                     color = Color.White,
@@ -117,7 +119,12 @@ private fun CameraPreview(onCode: (String) -> Unit) {
             val p = runCatching { future.get() }.getOrNull() ?: return@addListener
             provider = p
             val preview = Preview.Builder().build().also { it.surfaceProvider = view.surfaceProvider }
+            // Sharper than the 640×480 it takes by itself, which blurs a dense code's squares together.
+            val sharp = ResolutionSelector.Builder()
+                .setResolutionStrategy(ResolutionStrategy(android.util.Size(1280, 960), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER))
+                .build()
             val frames = ImageAnalysis.Builder()
+                .setResolutionSelector(sharp)
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .build()
             frames.setAnalyzer(analysis) { image ->

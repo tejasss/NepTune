@@ -1004,6 +1004,32 @@ object MusicRepository {
     }
 
     /**
+     * The songs with these ids, in the same order; ones YouTube Music doesn't know (taken down,
+     * not in this country) are left out. Throws when it can't be asked.
+     */
+    suspend fun songsById(videoIds: List<String>): List<Song> = io {
+        val found = askApart(videoIds.distinct(), refused = { (it as? io.ktor.client.plugins.ClientRequestException)?.response?.status?.value == 404 }) { ids ->
+            InnertubeParser.parseWatchQueue(Innertube.queueOf(ids), allVersions = true)
+        }.associateBy { it.videoId }
+        videoIds.mapNotNull(found::get)
+    }
+
+    /**
+     * [ask]s for [ids] together. One id YouTube Music doesn't know has it refuse them all, so a
+     * refusal is asked again in halves until the ones at fault are on their own, and left out.
+     */
+    internal suspend fun <T> askApart(ids: List<String>, refused: (Exception) -> Boolean, ask: suspend (List<String>) -> List<T>): List<T> {
+        if (ids.isEmpty()) return emptyList()
+        return try {
+            ask(ids)
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+            if (!refused(e)) throw e
+            if (ids.size == 1) emptyList()
+            else ids.chunked((ids.size + 1) / 2).flatMap { askApart(it, refused, ask) }
+        }
+    }
+
+    /**
      * The song and the radio YouTube Music queues after it; the song itself
      * is always kept, even when hidden, since it was asked for.
      */

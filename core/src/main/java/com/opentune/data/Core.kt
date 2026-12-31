@@ -69,6 +69,8 @@ object Core {
         com.opentune.data.reco.PlaylistListens.init(app)
         com.opentune.data.audiobooks.Audiobooks.init(app)
         com.opentune.data.radio.Radio.init(app)
+        if (phone) com.opentune.playback.pace.PaceMode.init(app)
+        if (phone) com.opentune.data.match.TasteMatches.init(app)
         if (phone) {
             com.opentune.data.addons.AddonRefreshWorker.schedule(app)
             com.opentune.data.releases.NewReleases.init(app)

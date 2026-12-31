@@ -153,17 +153,6 @@
     const when = new Date(rel.published_at);
     $("android-version").textContent = rel.tag_name + (isNaN(when) ? "" : ", released " + ago(rel.published_at)) +
       (apk && apk.size ? " · universal APK, " + mb(apk.size) : "") + ".";
-    // Desktop buttons go straight to this release's files once it has them.
-    const file = (test) => (rel.assets || []).find((a) => test(a.name));
-    // The Electron app's installers; NepTune Classic is retired, so its files on older releases are passed over.
-    const current = (re) => file((name) => !/^NepTune-Classic-/.test(name) && re.test(name));
-    const desktop = { windows: current(/-win-x64\.exe$/) || current(/-win\.exe$/), mac: current(/-mac-arm64\.dmg$/) || current(/\.dmg$/), linux: current(/-linux-x86_64\.AppImage$/) || current(/\.AppImage$/) };
-    document.querySelectorAll("[data-desktop]").forEach((link) => {
-      const a = desktop[link.dataset.desktop];
-      link.href = a ? a.browser_download_url : (rel.html_url || LATEST_PAGE);
-      const sub = link.querySelector(".sub");
-      if (a && a.size && !sub) link.insertAdjacentHTML("beforeend", ' <span class="sub">' + mb(a.size) + "</span>");
-    });
     $("rel-intro").textContent = "The newest of " + list.length + (list.length === 1 ? " published build" : " published builds") + ", straight from GitHub Releases.";
     $("rel-source").innerHTML = (live ? "Read live from GitHub." : "As of this site's last update, which follows every release.") +
       ' <a href="https://github.com/tejasss/NepTune/releases">See every release on GitHub</a>';

@@ -146,9 +146,16 @@ private fun CopyPill(code: RoomCode) {
 
 /** [text] as a QR code, dark modules on whatever is behind it, edge to edge. */
 @Composable
-internal fun QrCode(text: String, modifier: Modifier = Modifier, color: Color = Color.Black) {
-    val qr = remember(text) { qrModules(text) }
-    Canvas(modifier.semantics { contentDescription = "QR code of the room link" }) {
+internal fun QrCode(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Black,
+    description: String = "QR code of the room link",
+    /** The least error correction, for a long link: bigger squares read better off a screen than spare ones. */
+    light: Boolean = false,
+) {
+    val qr = remember(text, light) { qrModules(text, if (light) ErrorCorrectionLevel.L else ErrorCorrectionLevel.M) }
+    Canvas(modifier.semantics { contentDescription = com.opentune.i18n.Tr.t(description) }) {
         val cell = size.minDimension / qr.size
         // A rectangle per dark run along a row, so neighbours meet without hairline gaps.
         for (y in 0 until qr.size) {
@@ -169,16 +176,16 @@ internal class QrModules(val size: Int, private val dark: BooleanArray) {
 }
 
 /**
- * Encodes [text] at medium error correction, which still reads off a scuffed
+ * Encodes [text] at medium error correction unless told otherwise, which still reads off a scuffed
  * or dim screen. The mask the encoder scores best can, about once in a
  * thousand codes, leave a pattern a scanner mistakes for a corner mark; each
  * code is read back once here, and if it doesn't read, the first other mask
  * that does is used.
  */
-internal fun qrModules(text: String): QrModules {
+internal fun qrModules(text: String, level: ErrorCorrectionLevel = ErrorCorrectionLevel.M): QrModules {
     fun modules(mask: Int?): QrModules {
         val hints = mask?.let { mapOf(com.google.zxing.EncodeHintType.QR_MASK_PATTERN to it) }
-        val matrix = Encoder.encode(text, ErrorCorrectionLevel.M, hints).matrix
+        val matrix = Encoder.encode(text, level, hints).matrix
         val n = matrix.width
         return QrModules(n, BooleanArray(n * n) { matrix.get(it % n, it / n).toInt() == 1 })
     }

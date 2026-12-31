@@ -182,6 +182,21 @@ Everything NepTune does, in detail. The short version is in the [README](../READ
   code and sent as ephemeral events that relays don't keep. Invites open
   with a `https://tejasss.github.io/NepTune/together/#code=<code>` link or
   by typing the code; a channel's link adds its name, `&channel=<name>`.
+- **Taste Match.** Library › Taste Match shows a code with your name and your top artists,
+  genres and songs. A friend scans it (or opens it as a link), and sees how close your tastes
+  are, the artists and genres you share, some of yours to try, and a blend: the songs you both
+  play, then one from each of you in turn, to play or save as a playlist. Scan theirs back and
+  you see the same. Everything is in the code itself, so there's no account and no server, and
+  it never says when or how many times you played something. Songs and artists you've hidden
+  stay out of it.
+- **Pace mode.** Songs in step with a walk or a run (Settings › Playback › Pace mode, or the player's "…").
+  The pace is the steps your phone counts, or one you set. Each song is sped up or slowed down
+  by up to 8 % to meet it, at its own pitch: a step to each beat, two to each, or one to every
+  other. Songs too far off, or without a clear beat, play as they are. Songs that fit are moved
+  up the queue (songs you queued yourself stay where they are), and Play songs sets off with
+  your own favourites. The pace holds through a stop at the lights and moves once your steps
+  settle somewhere new. It waits while you're in a room or casting, and bit-perfect output takes
+  no change of speed. Steps are only counted while music plays, and are never kept or sent.
 - **Picks up where you left off.** The queue, song and position come back
   at launch, paused, without fetching anything until you press play.
 - **Home-screen widget.** Cover, title and artist, with previous,
@@ -209,7 +224,7 @@ Everything NepTune does, in detail. The short version is in the [README](../READ
   the watch, skip, like, see what's up next, and turn the crown for volume.
   It asks for headphones rather than playing from the watch's speaker.
 - **Desktop (early).** A Windows, macOS and Linux app (`desktop/`, run it
-  with `./gradlew :desktop:run`; CI builds an MSI, DMG and DEB). It has
+  from source with `./gradlew :desktop:run`; there are no downloads). It has
   Home (moods and genres, a speed dial and daily mixes made from what you
   play there, quick picks, then YouTube Music's rows page after page, new
   releases and the charts), a Library with your year so far, shortcuts, your

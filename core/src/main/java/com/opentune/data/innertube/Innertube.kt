@@ -671,6 +671,11 @@ object Innertube {
     private val nextScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
     private const val NEXT_KEPT_NANOS = 5L * 60 * 1_000_000_000L
 
+    /** The songs of [videoIds] as queue rows, titles, credits and covers included, all in one request. */
+    suspend fun queueOf(videoIds: List<String>): JsonObject = postMusic("music/get_queue") {
+        putJsonArray("videoIds") { videoIds.forEach { add(it) } }
+    }
+
     /**
      * A mix's songs as YouTube Music's player has them: the watch queue for
      * [playlistId]. Its own apps open a mix (a Supermix, "My Mix") this way,

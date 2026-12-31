@@ -756,6 +756,15 @@ class PlaybackService : MediaLibraryService() {
         dsp.meter = true
         // Casting: the device follows this player while one is connected.
         castMirror = CastMirror(context, player, scope)
+        com.opentune.playback.pace.PaceKeeper(
+            context, player, scope,
+            setSpeed = effects::setPace,
+            busy = { crossfade?.blending == true || PlaybackRequests.switchingStream },
+            casting = { castMirror?.active == true },
+            readOpening = { uri -> mixAnalyzer?.opening(uri) != null },
+            readMiddle = { uri, duration -> mixAnalyzer?.traits(uri, duration) },
+            uriOf = ::analysisUri,
+        ).start()
         scope.launch {
             com.opentune.cast.Cast.session.map { it?.receiver }.distinctUntilChanged().collect { r ->
                 if (r != null) castMirror?.attach(r) else castMirror?.detach()
@@ -848,7 +857,7 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             // Speed or pitch moved off normal (or back), skip silence turned on or off: the output is
             // set up again, so the song changes over at once rather than at the next.
-            combine(AppSettings.sound, AppSettings.playback) { _, _ -> stretching() }
+            combine(AppSettings.sound, AppSettings.playback, com.opentune.playback.pace.PaceMode.on) { _, _, _ -> stretching() }
                 .distinctUntilChanged().drop(1).collect { rebuildOutput() }
         }
         registerReceiver(volumeReceiver, IntentFilter("android.media.VOLUME_CHANGED_ACTION"), VOLUME_RECEIVER_FLAGS)
@@ -3621,7 +3630,9 @@ class PlaybackService : MediaLibraryService() {
         if (reopen && (changed || mode != com.opentune.data.settings.BitPerfectOutput.OFF)) reopenOutput(player)
     }
 
-    private fun stretching(): Boolean = isStretched(AppSettings.sound.value, AppSettings.playback.value.skipSilence)
+    private fun stretching(): Boolean = isStretched(AppSettings.sound.value, AppSettings.playback.value.skipSilence) ||
+        // For as long as it's on, so the output isn't set up again with every song that needs no bending.
+        com.opentune.playback.pace.PaceMode.on.value
 
     /**
      * The player's output set up afresh at the same place, for a change in

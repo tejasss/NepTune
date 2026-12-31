@@ -26,6 +26,8 @@ sealed interface LinkTarget {
     data class SpotifyImport(val text: String) : LinkTarget
     /** An invite to a Listen together room. */
     data class Together(val code: String, /** The channel's name, from a channel's link. */ val channel: String? = null) : LinkTarget
+    /** A friend's Taste Match card: the whole text it came in, read by the page. */
+    data class TasteMatch(val text: String) : LinkTarget
     /** A link adding this phone to the person's devices (see Connect). */
     data class Connect(val secret: String) : LinkTarget
     /** A TV's code for pairing this phone as its remote (opentune://remote/…). */
@@ -141,6 +143,7 @@ object Links {
         if (text != null && com.opentune.data.remote.ScannedCode.of(text) == com.opentune.data.remote.ScannedCode.REMOTE) return LinkTarget.TvRemote(text.trim())
         com.opentune.data.connect.ConnectGroup.parse(text)?.let { return LinkTarget.Connect(it.encoded) }
         com.opentune.data.together.RoomCode.find(text)?.let { return LinkTarget.Together(it.raw, com.opentune.data.together.Channels.nameIn(text)) }
+        if (text != null && com.opentune.data.match.TasteCard.looksLike(text)) return LinkTarget.TasteMatch(text)
         if (text != null && com.opentune.data.spotify.Spotify.looksLikeSpotify(text)) return LinkTarget.SpotifyImport(text)
         parse(text)?.let { return it }
         com.opentune.data.links.MusicLinks.linkIn(text)?.let { return LinkTarget.Elsewhere(it) }
