@@ -4,19 +4,39 @@
      a copy restored elsewhere could not be opened (AccountStore then clears it), so it is not copied at all. -->
 <data-extraction-rules>
     <cloud-backup>
+        <!-- Google keeps 25 MB for an app and drops the whole backup past that: only what can't be had again goes in it (history, library, friends, settings), not downloads, covers or caches. -->
+        <exclude domain="file" path="downloads" />
+        <exclude domain="file" path="library-artwork" />
+        <exclude domain="file" path="library-cache" />
+        <exclude domain="file" path="lyrics-cache" />
+        <exclude domain="file" path="music-folder-art" />
+        <exclude domain="file" path="music-folder-tags.json" />
+        <exclude domain="file" path="innertubex_players" />
+        <exclude domain="file" path="autoeq" />
+        <exclude domain="file" path="home.json" />
+        <exclude domain="file" path="album-covers-v3.json" />
+        <exclude domain="file" path="saavn-matches.json" />
+        <exclude domain="file" path="last-crash.txt" />
+        <exclude domain="database" path="." />
+        <!-- The in-app browser's cookies are sign-ins (YouTube Music, Spotify). -->
+        <exclude domain="root" path="app_webview" />
         <exclude domain="sharedpref" path="audio_addons.xml" />
         <exclude domain="sharedpref" path="usage_v2.xml" />
         <exclude domain="sharedpref" path="account.xml" />
         <exclude domain="sharedpref" path="lastfm.xml" />
+        <exclude domain="sharedpref" path="discord.xml" />
         <exclude domain="sharedpref" path="subsonic.xml" />
         <exclude domain="sharedpref" path="telegram.xml" />
         <exclude domain="sharedpref" path="listenbrainz.xml" />
     </cloud-backup>
     <device-transfer>
+        <!-- The in-app browser's cookies are sign-ins (YouTube Music, Spotify). -->
+        <exclude domain="root" path="app_webview" />
         <exclude domain="sharedpref" path="audio_addons.xml" />
         <exclude domain="sharedpref" path="usage_v2.xml" />
         <exclude domain="sharedpref" path="account.xml" />
         <exclude domain="sharedpref" path="lastfm.xml" />
+        <exclude domain="sharedpref" path="discord.xml" />
         <exclude domain="sharedpref" path="subsonic.xml" />
         <exclude domain="sharedpref" path="telegram.xml" />
         <exclude domain="sharedpref" path="listenbrainz.xml" />

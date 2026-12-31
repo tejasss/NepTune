@@ -182,13 +182,15 @@ Everything NepTune does, in detail. The short version is in the [README](../READ
   code and sent as ephemeral events that relays don't keep. Invites open
   with a `https://tejasss.github.io/NepTune/together/#code=<code>` link or
   by typing the code; a channel's link adds its name, `&channel=<name>`.
-- **Taste Match.** Library › Taste Match shows a code with your name and your top artists,
+- **Friends and Taste Match.** Library › Friends shows a code with your name and your top artists,
   genres and songs. A friend scans it (or opens it as a link), and sees how close your tastes
   are, the artists and genres you share, some of yours to try, and a blend: the songs you both
-  play, then one from each of you in turn, to play or save as a playlist. Scan theirs back and
-  you see the same. Everything is in the code itself, so there's no account and no server, and
-  it never says when or how many times you played something. Songs and artists you've hidden
-  stay out of it.
+  play, then one from each of you in turn, to play or save as a playlist. NepTune then asks if
+  they'd like to share theirs back; if so, the match shows on your phone too, at once or the next
+  time you open the app. Everyone you've matched with is listed there, with your channels. There's
+  no account and no server: a card sent back travels over the same public relays rooms use, sealed
+  so only your phone can open it, and they're asked to drop it after a week. A code never says when or how
+  many times you played something, and songs and artists you've hidden stay out of it.
 - **Pace mode.** Songs in step with a walk or a run (Settings › Playback › Pace mode, or the player's "…").
   The pace is the steps your phone counts, or one you set. Each song is sped up or slowed down
   by up to 8 % to meet it, at its own pitch: a step to each beat, two to each, or one to every

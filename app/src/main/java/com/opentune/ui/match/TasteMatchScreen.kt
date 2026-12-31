@@ -68,12 +68,16 @@ import com.opentune.data.library.LibraryStore
 import com.opentune.data.library.SongRef
 import com.opentune.data.match.TasteCard
 import com.opentune.data.match.TasteFriend
+import com.opentune.data.match.TasteMailbox
 import com.opentune.data.match.TasteMatch
 import com.opentune.data.match.TasteMatches
 import com.opentune.data.metadata.ArtistGenres
 import com.opentune.data.model.Song
 import com.opentune.data.reco.SongIdentity
 import com.opentune.data.settings.AppSettings
+import com.opentune.data.together.Channel
+import com.opentune.data.together.Channels
+import com.opentune.data.together.Together
 import com.opentune.i18n.Tr
 import com.opentune.ui.browse.SongActions
 import com.opentune.ui.components.FloatingCard
@@ -110,11 +114,22 @@ internal fun rememberMyCard(): TasteCard? {
     val name by TasteMatches.name.collectAsState()
     val account by AccountStore.account.collectAsState()
     val card = produceState<TasteCard?>(null, records, liked, hidden, genres, name, account) {
-        value = withContext(Dispatchers.Default) { TasteMatches.myCard(TasteMatches.nameOr(account?.name?.substringBefore(' ')), records, liked) }
+        TasteMatches.shownName = account?.name?.substringBefore(' ')
+        value = withContext(Dispatchers.Default) { TasteMatches.myCard(TasteMatches.nameOr(TasteMatches.shownName), records, liked) }
     }.value
     val artists = card?.artists?.map { it.name }
     LaunchedEffect(artists) { if (card != null) TasteMatches.learnGenres(card) }
     return card
+}
+
+/** While a page shows this phone's code, a friend who scans it can answer at once (see TasteMailbox). */
+@Composable
+internal fun AwaitAnswers(mine: TasteCard?) {
+    if (mine?.enough != true) return
+    LaunchedEffect(Unit) {
+        TasteMatches.given()
+        TasteMailbox.whileOpen()
+    }
 }
 
 /** What to call a friend whose card has no name. */
@@ -127,6 +142,8 @@ fun TasteMatchScreen(contentPadding: PaddingValues, incoming: String?, onBack: (
     val friends by TasteMatches.friends.collectAsState()
     val mine = rememberMyCard()
     var scanning by remember { mutableStateOf(false) }
+    val channels by Channels.saved.collectAsState()
+    AwaitAnswers(mine)
     // A link opens its match once, not again when this page is come back to.
     var taken by rememberSaveable { mutableStateOf(false) }
 
@@ -144,6 +161,8 @@ fun TasteMatchScreen(contentPadding: PaddingValues, incoming: String?, onBack: (
             else Pills.error(Tr.t("This device has no camera"), context)
         },
         onShare = { mine?.let { shareCard(context, it) } },
+        channels = channels,
+        onChannel = { c -> c.room?.let { com.opentune.ui.Links.open(Channels.link(it, c.name)) } },
     )
 }
 
@@ -156,14 +175,16 @@ internal fun TasteMatchPage(
     onOpen: (Int) -> Unit,
     onScan: () -> Unit,
     onShare: () -> Unit,
+    channels: List<Channel> = emptyList(),
+    onChannel: (Channel) -> Unit = {},
 ) {
     var naming by remember { mutableStateOf(false) }
     if (naming) NameDialog(mine?.name.orEmpty()) { naming = false }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
         item(key = "head") {
-            PageHeader("Taste Match", onBack = onBack)
+            PageHeader("Friends", onBack = onBack)
             Text(
-                "See how close your taste is to a friend's, and get a blend of both to play.",
+                "Taste Match shows how close your taste is to a friend's, with a blend of both to play. Let them scan your code, or scan theirs.",
                 Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -209,7 +230,7 @@ internal fun TasteMatchPage(
             )
         }
         if (friends.isNotEmpty()) {
-            item(key = "friends-head") { SectionHeader("Your matches") }
+            item(key = "friends-head") { SectionHeader("Your friends") }
             item(key = "friends") {
                 GroupCard {
                     friends.forEach { f ->
@@ -221,6 +242,16 @@ internal fun TasteMatchPage(
                             leading = { Initial(card.shownName(), 40.dp, THEIRS) },
                             badge = percent?.let { "$it%" },
                         )
+                    }
+                }
+            }
+        }
+        if (channels.isNotEmpty()) {
+            item(key = "channels-head") { SectionHeader("Your channels") }
+            item(key = "channels") {
+                GroupCard {
+                    channels.sortedByDescending { it.pinned }.forEach { c ->
+                        NavRow(c.title, onClick = { onChannel(c) }, summary = "Listen together here", icon = ImageVector.vectorResource(AppIcons.Groups))
                     }
                 }
             }
@@ -278,7 +309,7 @@ internal fun blendSongs(match: TasteMatch, named: Map<String, SongRef>, hides: (
 
 /** A friend's match: how close, what's shared, what of theirs to try, and the blend. */
 @Composable
-fun TasteFriendScreen(id: Int, contentPadding: PaddingValues, actions: SongActions, onBack: () -> Unit, onOpenPlaylist: (String) -> Unit) {
+fun TasteFriendScreen(id: Int, contentPadding: PaddingValues, actions: SongActions, onBack: () -> Unit, onOpenPlaylist: (String) -> Unit, onTogether: () -> Unit = {}) {
     val context = LocalContext.current
     val friends by TasteMatches.friends.collectAsState()
     val friend = friends.firstOrNull { it.card?.id == id }
@@ -310,6 +341,18 @@ fun TasteFriendScreen(id: Int, contentPadding: PaddingValues, actions: SongActio
         confirmButton = { SheetButton("Remove", tone = SheetTone.Danger, onClick = { confirming = false; TasteMatches.remove(id) }) },
         dismissButton = { SheetButton("Cancel", onClick = { confirming = false }, closes = true) },
     )
+    val room by Together.room.collectAsState()
+    val inRoom = room?.takeIf { it.phase == Together.Phase.Live }
+    val canShare = mine?.enough == true && theirs.mail != null && friend.sharedAt == null
+    // Asked once, as the match first opens; the button stays for later.
+    if (canShare && !friend.asked) FloatingDialog(
+        onDismissRequest = { TasteMatches.asked(id) },
+        title = { Text(Tr.f("Share yours with {0}?", theirs.shownName())) },
+        text = { Text(Tr.f("{0} sees this match too. They get your name and your top artists, genres and songs.", theirs.shownName())) },
+        confirmButton = { SheetButton("Share", tone = SheetTone.Primary, onClick = { TasteMatches.shareBack(id) }) },
+        dismissButton = { SheetButton("Not now", onClick = { TasteMatches.asked(id) }, closes = true) },
+    )
+    if (showingCode && mine != null) AwaitAnswers(mine)
     if (showingCode && mine != null) FloatingCard(onDismiss = { showingCode = false }, title = Tr.f("For {0} to scan", theirs.shownName())) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             CodeCard(mine)
@@ -319,7 +362,14 @@ fun TasteFriendScreen(id: Int, contentPadding: PaddingValues, actions: SongActio
     }
     TasteFriendPage(
         title, match, songs, looked, contentPadding, actions, onBack,
-        onShowCode = if (mine?.enough == true) ({ showingCode = true }) else null,
+        onShowCode = when {
+            mine?.enough != true || friend.sharedAt != null -> null
+            // A code from before cards could be sent back: shown for them to scan, as then.
+            else -> ({ if (canShare) TasteMatches.shareBack(id) else showingCode = true })
+        },
+        shared = friend.sharedAt != null,
+        inviteLabel = if (inRoom != null) "Invite to your room" else "Listen together",
+        onInvite = { if (inRoom != null) com.opentune.ui.together.shareRoom(context, inRoom.code, inRoom.channel) else onTogether() },
         onRetry = { attempt++ },
         onSave = { list ->
             val copy = LibraryStore.createPlaylist(title)
@@ -355,6 +405,10 @@ internal fun TasteFriendPage(
     onRetry: () -> Unit,
     onSave: (List<Song>) -> Unit,
     onRemove: () -> Unit,
+    /** They have this match on their phone too, or it's on its way. */
+    shared: Boolean = false,
+    inviteLabel: String = "Listen together",
+    onInvite: () -> Unit = {},
 ) {
     val list = remember(songs) { songs.orEmpty().map { it.song } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
@@ -365,7 +419,7 @@ internal fun TasteFriendPage(
         }
         if (match == null) return@LazyColumn
         val name = match.theirs.shownName()
-        item(key = "score") { ScoreCard(match, onShowCode) }
+        item(key = "score") { ScoreCard(match, onShowCode, shared, inviteLabel, onInvite) }
         if (match.sharedArtists.isNotEmpty()) item(key = "shared") { Names("You both play", match.sharedArtists.take(8), MINE, THEIRS) }
         if (match.sharedGenres.isNotEmpty()) item(key = "genres") { Names("Genres in common", match.sharedGenres, MINE, THEIRS) }
         if (match.theirsToTry.isNotEmpty()) item(key = "try") { Names(Tr.f("From {0}, for you to try", name), match.theirsToTry.take(6), THEIRS, THEIRS) }
@@ -405,7 +459,7 @@ internal fun TasteFriendPage(
 
 /** The figure in a ring of both people's colours, what it means, and the way to give the friend theirs. */
 @Composable
-private fun ScoreCard(match: TasteMatch, onShowCode: (() -> Unit)?) {
+private fun ScoreCard(match: TasteMatch, onShowCode: (() -> Unit)?, shared: Boolean, inviteLabel: String, onInvite: () -> Unit) {
     val still = AppSettings.ui.collectAsState().value.reduceAnimation
     val shown = remember { Animatable(if (still) match.percent.toFloat() else 0f) }
     LaunchedEffect(match.percent) { if (still) shown.snapTo(match.percent.toFloat()) else shown.animateTo(match.percent.toFloat(), tween(1_100)) }
@@ -435,10 +489,16 @@ private fun ScoreCard(match: TasteMatch, onShowCode: (() -> Unit)?) {
             if (match.sharedSongs.size == 1) Tr.t("1 favourite song in common") else Tr.f("{0} favourite songs in common", match.sharedSongs.size),
             Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (shared) Text(
+            Tr.f("Shared with {0}", match.theirs.shownName()),
+            Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(16.dp))
         if (onShowCode != null) {
-            Spacer(Modifier.height(16.dp))
-            SheetButton(Tr.f("Let {0} see it too", match.theirs.shownName()), onClick = onShowCode, icon = ImageVector.vectorResource(AppIcons.QrCode2), modifier = Modifier.fillMaxWidth())
+            SheetButton(Tr.f("Let {0} see it too", match.theirs.shownName()), onClick = onShowCode, icon = ImageVector.vectorResource(AppIcons.Share), modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(8.dp))
         }
+        SheetButton(inviteLabel, onClick = onInvite, icon = ImageVector.vectorResource(AppIcons.Groups), modifier = Modifier.fillMaxWidth())
     }
 }
 

@@ -514,7 +514,7 @@ fun LibraryScreen(contentPadding: PaddingValues, actions: SongActions, nav: Libr
                 LibraryShortcut(ImageVector.vectorResource(AppIcons.LibraryMusic), "On this phone", localCount?.takeIf { it > 0 }?.let(::songCount) ?: "Local files", nav.local),
                 LibraryShortcut(ImageVector.vectorResource(AppIcons.History), "Replay", "Your top songs", nav.replay),
                 LibraryShortcut(ImageVector.vectorResource(AppIcons.Person), "Your listening", "Habits and picks", nav.profile),
-                LibraryShortcut(ImageVector.vectorResource(AppIcons.People), "Taste Match", "With a friend", nav.tasteMatch),
+                LibraryShortcut(ImageVector.vectorResource(AppIcons.People), "Friends", "Taste Match", nav.tasteMatch),
                 LibraryShortcut(
                     ImageVector.vectorResource(AppIcons.Dns), "Music server",
                     server?.let { it.url.substringAfter("://").trimEnd('/') } ?: "Your own server",
