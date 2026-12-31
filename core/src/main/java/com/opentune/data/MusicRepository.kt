@@ -1004,6 +1004,26 @@ object MusicRepository {
     }
 
     /**
+     * The songs with these ids, in the same order; ones YouTube Music doesn't know (taken down,
+     * not in this country) are left out. Asked for together, and one by one if that's refused.
+     */
+    suspend fun songsById(videoIds: List<String>): List<Song> = io {
+        val asked = videoIds.toSet()
+        fun take(root: kotlinx.serialization.json.JsonObject) =
+            InnertubeParser.parseWatchQueue(root, allVersions = true).filter { it.videoId in asked }
+        val found = LinkedHashMap<String, Song>()
+        val together = try {
+            take(Innertube.queueOf(videoIds))
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+            com.opentune.data.DebugLog.w("MusicRepository", "Couldn't ask for songs together: ${e.message}")
+            emptyList()
+        }
+        together.forEach { found[it.videoId] = it }
+        if (found.isEmpty()) videoIds.forEach { id -> take(Innertube.next(id)).firstOrNull { it.videoId == id }?.let { found[id] = it } }
+        videoIds.mapNotNull(found::get)
+    }
+
+    /**
      * The song and the radio YouTube Music queues after it; the song itself
      * is always kept, even when hidden, since it was asked for.
      */

@@ -10,6 +10,9 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
 
 ## [Unreleased]
 
+- Taste Match: scan a friend's code, or open their link, to see how close your tastes are and play
+  a blend of both.
+
 ## [1.10.0] - 2026-12-31
 
 - feat: Listen together is easier to find and to follow

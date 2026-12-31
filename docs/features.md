@@ -182,6 +182,13 @@ Everything NepTune does, in detail. The short version is in the [README](../READ
   code and sent as ephemeral events that relays don't keep. Invites open
   with a `https://tejasss.github.io/NepTune/together/#code=<code>` link or
   by typing the code; a channel's link adds its name, `&channel=<name>`.
+- **Taste Match.** Library › Taste Match shows a code with your name and your top artists,
+  genres and songs. A friend scans it (or opens it as a link), and sees how close your tastes
+  are, the artists and genres you share, some of yours to try, and a blend: the songs you both
+  play, then one from each of you in turn, to play or save as a playlist. Scan theirs back and
+  you see the same. Everything is in the code itself, so there's no account and no server, and
+  it never says when or how many times you played something. Songs and artists you've hidden
+  stay out of it.
 - **Picks up where you left off.** The queue, song and position come back
   at launch, paused, without fetching anything until you press play.
 - **Home-screen widget.** Cover, title and artist, with previous,
