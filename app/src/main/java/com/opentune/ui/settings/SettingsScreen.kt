@@ -637,6 +637,11 @@ private fun settingsSections(
             }.getOrElse { com.opentune.i18n.Tr.f("Export failed: {0}", it.message) }
         }
     }
+    var onlineBackup by remember { mutableStateOf(false) }
+    if (onlineBackup) OnlineBackupSheet { onlineBackup = false }
+    var restoringCode by remember { mutableStateOf(false) }
+    if (restoringCode) RestoreCodeDialog { restoringCode = false }
+    val onlineState by com.opentune.data.OnlineBackup.state.collectAsState()
     // A backup that was picked and read, waiting for a yes before it replaces anything.
     var pendingBackup by remember { mutableStateOf<JsonObject?>(null) }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -2227,6 +2232,12 @@ private fun settingsSections(
                 },
                 Entry("Wrapped", "wrapped story year review stats recap top artists") {
                     NavRow("Wrapped", onOpenWrapped, summary = "Your listening as an animated story", icon = ImageVector.vectorResource(AppIcons.AutoAwesome))
+                },
+                Entry("Online backup", "cloud back up server recovery code new phone move encrypted sync") {
+                    NavRow("Online backup", { onlineBackup = true }, summary = onlineBackupLine(onlineState), icon = ImageVector.vectorResource(AppIcons.CloudUpload))
+                },
+                Entry("Restore from a code", "cloud restore recovery code new phone move") {
+                    NavRow("Restore from a code", { restoringCode = true }, summary = "Bring your data here from another phone's online backup", icon = ImageVector.vectorResource(AppIcons.Download))
                 },
                 Entry("Export backup", "back up save data json export data") {
                     NavRow("Export backup", { exporter.launchSafely(context, "neptune-backup.json") }, summary = "Settings, history, likes, playlists, podcasts, followed artists and radio, as one file. Not downloads or sign-ins", icon = ImageVector.vectorResource(AppIcons.Upload))

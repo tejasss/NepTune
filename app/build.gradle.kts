@@ -139,6 +139,9 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.7.0")
     implementation("androidx.camera:camera-view:1.7.0")
 
+    // ---- Friend notifications: wakes the app when mail comes. Started only once they're turned on (FriendPush). ----
+    implementation("com.google.firebase:firebase-messaging:26.0.3")
+
     // ---- Images ----
     implementation("io.coil-kt.coil3:coil-compose:3.4.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.4.0")

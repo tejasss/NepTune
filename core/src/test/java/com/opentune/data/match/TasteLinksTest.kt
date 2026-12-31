@@ -2,7 +2,8 @@ package com.opentune.data.match
 
 import com.opentune.data.match.TasteCard.Taste
 import com.opentune.data.match.TasteLinks.Opened
-import com.opentune.data.match.TasteLinks.Reply
+import com.opentune.data.server.AppServer
+import com.opentune.data.server.AppServer.Reply
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -41,8 +42,11 @@ class TasteLinksTest {
         return Reply(201, """{"id":"$id","deleteToken":"t","expiresAt":"${Instant.ofEpochMilli(now + 30 * 86_400_000L)}"}""")
     }
 
-    @Before fun up() { TasteLinks.cutOff(::server); TasteLinks.clock = { now }; TasteLinks.makeMs = 200; TasteLinks.openMs = 200 }
-    @After fun down() { TasteLinks.cutOff(); TasteLinks.clock = System::currentTimeMillis; TasteLinks.makeMs = 5_000; TasteLinks.openMs = 12_000 }
+    /** The server's part played by [answer], with nothing left over from before. */
+    private fun cutOff(answer: suspend (String, String?) -> Reply? = { _, _ -> null }) { AppServer.cutOff { answer(it.path, it.body) } }
+
+    @Before fun up() { cutOff(::server); TasteLinks.links.clock = { now }; TasteLinks.links.makeMs = 200; TasteLinks.links.openMs = 200 }
+    @After fun down() { cutOff(); TasteLinks.links.clock = System::currentTimeMillis; TasteLinks.links.makeMs = 5_000; TasteLinks.links.openMs = 12_000 }
 
     @Test fun aShortLinkOpensAsTheCardItWasMadeFrom() = runBlocking<Unit> {
         val link = TasteLinks.toSend(card.link)
@@ -82,11 +86,11 @@ class TasteLinksTest {
             { _, _ -> Reply(201, """{"id":"../../evil","expiresAt":"2030-01-01T00:00:00Z"}""") }, { _, _ -> Reply(201, "[]") },
             { _, _ -> awaitCancellation() },
         )) {
-            TasteLinks.cutOff(answer)
+            cutOff(answer)
             assertEquals(card.link, TasteLinks.toSend(card.link))
         }
         // Only a card's own link is made short.
-        TasteLinks.cutOff(::server)
+        cutOff(::server)
         val room = "https://tejasss.github.io/NepTune/together/#code=K7QXM2PA9DTE"
         assertEquals(room, TasteLinks.toSend(room))
         assertEquals(emptyList<String>(), asked)
@@ -97,16 +101,16 @@ class TasteLinksTest {
         kept.clear()
         assertEquals(Opened.Gone, TasteLinks.open(link))
         for (answer in listOf<suspend (String, String?) -> Reply?>({ _, _ -> null }, { _, _ -> Reply(503, "") }, { _, _ -> Reply(200, "<html>") }, { _, _ -> awaitCancellation() })) {
-            TasteLinks.cutOff(answer)
+            cutOff(answer)
             assertEquals(Opened.NoAnswer, TasteLinks.open(link))
         }
-        TasteLinks.cutOff { _, _ -> Reply(200, """{"data":"${"A".repeat(80)}"}""") }
+        cutOff { _, _ -> Reply(200, """{"data":"${"A".repeat(80)}"}""") }
         assertEquals(Opened.Broken, TasteLinks.open(link))
     }
 
     @Test fun stoppingIsNotTakenForNoAnswer() = runBlocking<Unit> {
-        TasteLinks.makeMs = 5_000
-        TasteLinks.cutOff { _, _ -> awaitCancellation() }
+        TasteLinks.links.makeMs = 5_000
+        cutOff { _, _ -> awaitCancellation() }
         var went = false
         val job = launch { TasteLinks.toSend(card.link); went = true }
         delay(50)
@@ -123,7 +127,7 @@ class TasteLinksTest {
 
     /** The same link as in scripts/check-taste-match.py: the website's own code must unlock what this does. */
     @Test fun theWebsiteAndTheAppLockAlike() = runBlocking<Unit> {
-        TasteLinks.cutOff { path, _ -> assertEquals("links/WebAndApp2", path); Reply(200, """{"data":"$SEALED"}""") }
+        cutOff { path, _ -> assertEquals("links/WebAndApp2", path); Reply(200, """{"data":"$SEALED"}""") }
         assertEquals("Asha", (TasteLinks.open(TasteCard.LINK + "WebAndApp2" + SECRET) as Opened.Card).card.name)
     }
 

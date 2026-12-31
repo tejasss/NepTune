@@ -10,6 +10,15 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
 
 ## [Unreleased]
 
+- Get told when a friend adds you, asks for your card or sends theirs, even with NepTune closed. Turn it on in
+  Friends. Google only carries a signal that something came, never who or what.
+- Online backup: an encrypted copy of your library, history and settings that you can bring to a new phone
+  with a recovery code. Only the code opens it, so keep it safe. It's in Settings, under Backup and restore, and off
+  until you turn it on.
+- Sharing a playlist made in NepTune sends one short link in place of a long list. It opens in the app to play or
+  save, and shows its songs in a browser for friends without it.
+- Adding friends and answering them is quicker and more reliable.
+
 ## [1.13.3] - 2026-12-31
 
 - Friend links are short now. Send link makes one that fits on a line or two and works for about a month.

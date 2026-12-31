@@ -145,9 +145,10 @@ internal val SETTINGS_CATEGORIES = listOf(
         ),
     ),
     SettingsCategory(
-        "backup", "Backup and restore", "Export your data to a file, or import it on a new install", AppIcons.Restore,
+        "backup", "Backup and restore", "Keep your data safe, or bring it to a new phone", AppIcons.Restore,
         listOf(
-            "Backup" to listOf("Export backup", "Import backup"),
+            "Online" to listOf("Online backup", "Restore from a code"),
+            "In a file" to listOf("Export backup", "Import backup"),
         ),
     ),
     SettingsCategory(

@@ -2,6 +2,7 @@ package com.opentune.data.match
 
 import com.opentune.data.DebugLog as Log
 import com.opentune.data.connect.ConnectGroup
+import com.opentune.data.server.AppServer
 import com.opentune.data.together.NostrEvent
 import com.opentune.data.together.RelayPool
 import com.opentune.data.together.RoomTransport
@@ -70,6 +71,9 @@ internal object TasteMail {
         put("kinds", JsonArray(listOf(JsonPrimitive(KIND))))
         put("#t", JsonArray(listOf(JsonPrimitive(tag(publicKey)))))
     }
+
+    /** The tag a [filter] asks for. */
+    fun tagIn(filter: JsonObject): String = ((filter["#t"] as JsonArray).single() as JsonPrimitive).content
 
     /** [code] sealed for the owner of [to], or null when that isn't a key. */
     fun seal(code: String, to: String, nowS: Long = System.currentTimeMillis() / 1000): NostrEvent? {
@@ -234,7 +238,7 @@ internal object TasteMail {
 
 /**
  * Sends the messages waiting to go and takes in the ones that came, over the same relays rooms
- * use. Connected only while a Friends page is open ([whileOpen]), and for a moment as the app
+ * use and through NepTune's server ([ServerMail]). Connected only while a Friends page is open ([whileOpen]), and for a moment as the app
  * comes up when something may be waiting ([visit]).
  */
 object TasteMailbox {
@@ -242,7 +246,8 @@ object TasteMailbox {
     private val holders = MutableStateFlow(0)
     private var loop: kotlinx.coroutines.Job? = null
     private var visiting: kotlinx.coroutines.Job? = null
-    internal var transport: (JsonObject) -> RoomTransport = { RelayPool(Together.RELAYS, it) }
+    /** The public relays, and NepTune's server beside them: each has what the other missed. */
+    internal var transport: (JsonObject) -> RoomTransport = { filter -> BothWays(RelayPool(Together.RELAYS, filter), ServerMail(TasteMail.tagIn(filter))) }
     internal var clock: () -> Long = System::currentTimeMillis
     private var visitedAt = 0L
 
@@ -282,6 +287,31 @@ object TasteMailbox {
         val before = visiting
         visiting = scope.launch(start = CoroutineStart.UNDISPATCHED) { kotlinx.coroutines.withTimeoutOrNull(VISIT_MS) { whileOpen() } }
         before?.cancel()
+    }
+
+    /**
+     * Fetches what has come, for a phone woken for it, and answers it: what's new in it, once it's all in
+     * and answered, or after [most] at the latest.
+     */
+    suspend fun fetch(most: Long): List<TasteMatches.Arrival> = coroutineScope {
+        val news = java.util.concurrent.CopyOnWriteArrayList<TasteMatches.Arrival>()
+        val listening = launch(start = CoroutineStart.UNDISPATCHED) { TasteMatches.arrivals.collect { news += it } }
+        val open = launch(start = CoroutineStart.UNDISPATCHED) { whileOpen() }
+        kotlinx.coroutines.withTimeoutOrNull(most) {
+            // More may be right behind the first, and the answers have to get out.
+            while (news.isEmpty()) delay(100)
+            delay(gatherMs)
+            while (TasteMatches.hasMailToSend(clock())) delay(100)
+        }
+        open.cancel(); listening.cancel()
+        news.toList()
+    }
+
+    /** Asks NepTune's server to wake this phone, by Google's [token] for it, when mail comes; or not to any more. */
+    suspend fun askForWaking(token: String, on: Boolean): Boolean {
+        val tags = listOf(listOf("token", token), listOf("do", if (on) "on" else "off"))
+        val event = NostrEvent.signed(TasteMatches.mailKey().hexToBytes(), WAKING_KIND, tags, "opentune/push/1", clock() / 1000)
+        return AppServer.ask(AppServer.Ask("POST", "push", buildJsonObject { put("event", event.toJson()) }.toString()))?.status == 200
     }
 
     /** Everything under way let go, as when the app is closed: for tests, which open it again. */
@@ -325,12 +355,16 @@ object TasteMailbox {
             val now = clock()
             val event = TasteMatches.message(next, now)?.let { TasteMail.write(it, privateKey, next.to) }?.let { TasteMail.seal(it, next.to, now / 1000) }
             if (event == null) { TasteMatches.unsendable(next.mid); continue }
-            if (!relays.publish(event)) { Log.w("TasteMail", "No relay took a message; it goes next time"); delay(gatherMs); gathered = false; continue }
+            // Only news is worth waking a phone for: not an answer, nor someone leaving.
+            val quiet = next.type == TasteMail.Type.ACK.word || next.type == TasteMail.Type.UNFOLLOW.word
+            if (!relays.publish(event, quiet)) { Log.w("TasteMail", "No relay took a message; it goes next time"); delay(gatherMs); gathered = false; continue }
             // Seen through even if the app is leaving: a moment to get out, then written down as sent.
             withContext(NonCancellable) { delay(flushMs); TasteMatches.tried(next.mid, clock()) }
         }
     }
 
+    /** Seen only by NepTune's server, never by a relay. */
+    private const val WAKING_KIND = 22781
     private const val VISIT_MS = 25_000L
     private const val VISIT_EVERY_MS = 5 * 60_000L
     private const val MOST_AT_ONCE = 500
