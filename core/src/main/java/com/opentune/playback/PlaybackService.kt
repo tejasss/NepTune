@@ -1,6 +1,10 @@
 package com.opentune.playback
 
 import com.opentune.data.connect.meant
+import com.opentune.playback.SessionButtons.ACTION_LIKE
+import com.opentune.playback.SessionButtons.ACTION_SHUFFLE
+import com.opentune.playback.SessionButtons.LIKE_COMMAND
+import com.opentune.playback.SessionButtons.SHUFFLE_COMMAND
 import com.opentune.data.lossless.ExternalStreams
 import com.opentune.data.lossless.SourceRegistry
 import com.opentune.data.lossless.SourceTier
@@ -117,6 +121,16 @@ class PlaybackService : MediaLibraryService() {
     )
 
     private val outputs = OutputDevices(this, scope, player = { mediaSession?.player }, loudness, recheck = ::recheckExternal)
+
+    /** Another of the person's devices, shown and controlled from here while it plays (Connect). */
+    private val remote = RemoteSession(this, scope, local = { mediaSession }, host = object : RemoteSession.Host {
+        override fun add(session: MediaSession) = addSession(session)
+        override fun remove(session: MediaSession) = removeSession(session)
+        // Past this service's own rule, which holds the phone's song back while the other's is up.
+        override fun foreground(session: MediaSession) = super@PlaybackService.onUpdateNotification(session, true)
+        override fun update(session: MediaSession, startInForeground: Boolean) = onUpdateNotification(session, startInForeground)
+    })
+    private val connectKeeper = ConnectKeeper(this, scope)
 
     private var castMirror: CastMirror? = null
     private val callHold = CallHold()
@@ -853,18 +867,16 @@ class PlaybackService : MediaLibraryService() {
             .apply { PlaybackHooks.sessionArtwork?.let { setBitmapLoader(it(this@PlaybackService)) } }
             .build()
         // Another of the person's devices playing (Connect): the notification shows and controls that one.
-        scope.launch { com.opentune.data.connect.Connect.controlling.collect { showRemote(it, sessionActivity) } }
+        scope.launch { com.opentune.data.connect.Connect.controlling.collect { remote.show(it, sessionActivity) } }
         // On the watch, controlling another device keeps Connect going with the app closed, so its
         // media controls (tile, wrist raise, headphone buttons) still reach that device.
         if (PlaybackHooks.keepRemote) scope.launch {
             com.opentune.data.connect.Connect.controlling.map { it?.state?.playing == true }.distinctUntilChanged().collect { on ->
-                remotePlaying = on
-                keepConnect(on || keepsLocal())
+                connectKeeper.remotePlaying(on)
             }
         }
-        // Turned on or off in Your devices while music plays.
         scope.launch {
-            com.opentune.data.connect.Connect.keepInBackground.drop(1).collect { keepConnect(keepsLocal() || remotePlaying) }
+            com.opentune.data.connect.Connect.keepInBackground.drop(1).collect { connectKeeper.settingChanged() }
         }
         // Earlier versions posted the song as a Live Update on its own channel. That's
         // gone; clear the channel so it doesn't linger in the phone's settings.
@@ -1175,122 +1187,9 @@ class PlaybackService : MediaLibraryService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? =
         mediaSession
 
-    /**
-     * A second session, only while another of the person's devices plays
-     * (Connect): the notification, the lock screen and headphone buttons show
-     * and control that device through it. The app keeps talking to [mediaSession].
-     */
-    private var remoteSession: MediaSession? = null
-    private var remotePlayer: ConnectRemotePlayer? = null
-
-    /** A remote session's removal waiting for this phone's own player to start; see [showRemote]. */
-    private var remoteLeaving: kotlinx.coroutines.Job? = null
-
-    private fun showRemote(device: com.opentune.data.connect.Device?, sessionActivity: PendingIntent) {
-        remoteLeaving?.cancel()
-        remoteLeaving = null
-        if (device == null) {
-            if (remoteSession == null) return
-            // Playback handed to this phone: its own song takes the notification while the
-            // other device's still holds the service in the foreground. Removed first, the
-            // service left the foreground, and from the background Android won't let it back,
-            // so the phone played with no notification until the app was opened. The hand-over
-            // and the phone's own start come in either order, so the other device's session
-            // waits a moment for the phone's player to be meant to play.
-            remoteLeaving = scope.launch {
-                val started = kotlinx.coroutines.withTimeoutOrNull(HAND_OVER_WAIT_MS) {
-                    while (mediaSession?.player?.let { it.playWhenReady && it.mediaItemCount > 0 } != true) kotlinx.coroutines.delay(100)
-                    true
-                } == true
-                dropRemote(started)
-            }
-            return
-        }
-        val player = remotePlayer ?: ConnectRemotePlayer().also { remotePlayer = it }
-        player.device = device
-        val session = remoteSession
-        if (session == null) {
-            remoteSession = MediaSession.Builder(this, player)
-                .setId("connect")
-                .apply { PlaybackHooks.sessionArtwork?.let { setBitmapLoader(it(this@PlaybackService)) } }
-                .setSessionActivity(sessionActivity)
-                .setCallback(remoteCallback)
-                .setMediaButtonPreferences(remoteButtons(device))
-                .build()
-                .also { addSession(it) }
-        } else {
-            session.setMediaButtonPreferences(remoteButtons(device))
-        }
-    }
-
-    /** Like and Shuffle beside the other device's song too, as beside the phone's own: acting on that song and that device. */
-    private fun remoteButtons(device: com.opentune.data.connect.Device?): List<CommandButton> {
-        val state = device?.state
-        val liked = state?.track?.id?.let(LibraryStore::isLiked) == true
-        val shuffle = state?.shuffle == true
-        return listOf(
-            CommandButton.Builder(if (liked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
-                .setDisplayName(com.opentune.i18n.Tr.t(if (liked) "Remove from Liked" else "Like"))
-                .setSessionCommand(LIKE_COMMAND)
-                .setSlots(CommandButton.SLOT_OVERFLOW)
-                .build(),
-            CommandButton.Builder(if (shuffle) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF)
-                .setDisplayName(com.opentune.i18n.Tr.t(if (shuffle) "Shuffle off" else "Shuffle on"))
-                .setSessionCommand(SHUFFLE_COMMAND)
-                .setSlots(CommandButton.SLOT_OVERFLOW)
-                .build(),
-        )
-    }
-
-    private val remoteCallback = object : MediaSession.Callback {
-        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
-                .add(LIKE_COMMAND)
-                .add(SHUFFLE_COMMAND)
-                .build()
-            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-                .setAvailableSessionCommands(commands)
-                .setMediaButtonPreferences(remoteButtons(remotePlayer?.device))
-                .build()
-        }
-
-        override fun onCustomCommand(
-            session: MediaSession,
-            controller: MediaSession.ControllerInfo,
-            customCommand: SessionCommand,
-            args: Bundle,
-        ): ListenableFuture<SessionResult> {
-            val device = remotePlayer?.device
-            when (customCommand.customAction) {
-                ACTION_LIKE -> device?.state?.track?.let { t ->
-                    LibraryStore.setLiked(t.toSong(), !LibraryStore.isLiked(t.id))
-                }
-                ACTION_SHUFFLE -> com.opentune.data.connect.Connect.toggleShuffle()
-                else -> return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
-            }
-            session.setMediaButtonPreferences(remoteButtons(device))
-            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
-        }
-    }
-
-    /** The other device's session goes; [handOver] when this phone's own song is meant to play. */
-    private fun dropRemote(handOver: Boolean) {
-        val session = remoteSession ?: return
-        val local = mediaSession
-        remoteSession = null
-        // Into the foreground on the phone's own song while the other session still holds it there.
-        if (handOver && local != null) super.onUpdateNotification(local, true)
-        removeSession(session)
-        session.release()
-        remotePlayer?.release()
-        remotePlayer = null
-        // The phone's own song back in the notification.
-        local?.let { onUpdateNotification(it, handOver) }
-    }
-
     /** While another device plays, the phone's own paused song doesn't take the notification back. */
     override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
-        if (remoteSession != null && session === mediaSession && !startInForegroundRequired) return
+        if (remote.showing && session === mediaSession && !startInForegroundRequired) return
         super.onUpdateNotification(session, startInForegroundRequired)
         // The stand-in (see PlayingHereNotice) goes once the real notification is up in the
         // foreground, or once there's nothing playing for it to stand in for.
@@ -1317,57 +1216,6 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    /**
-     * Connect with the app closed: while music plays, the service holds a
-     * player of its own for it, so the person's other devices still see and
-     * control this phone. Let go a while after it stops, so the service can
-     * go too.
-     */
-    private var connectPlayer: PlayerConnection? = null
-    private var connectLetGo: kotlinx.coroutines.Job? = null
-
-    private var connectShared = false
-    /** This device's own player sounding, and the device it controls playing (see [PlaybackHooks.keepRemote]). */
-    private var localPlaying = false
-    private var remotePlaying = false
-
-    /**
-     * Whether music playing here keeps Connect going with the app closed: always on the watch
-     * ([PlaybackHooks.keepRemote]), on a phone only once the person turned it on
-     * ([com.opentune.data.connect.Connect.keepInBackground]).
-     */
-    private fun keepsLocal(): Boolean =
-        localPlaying && (PlaybackHooks.keepRemote || com.opentune.data.connect.Connect.keepInBackground.value)
-
-    private fun keepConnect(playing: Boolean) {
-        if (playing) {
-            connectLetGo?.cancel()
-            connectLetGo = null
-            if (connectPlayer != null) return
-            // The watch shares the one connection its screens, tile and complication use: one is plenty there.
-            val shared = PlaybackHooks.sharedPlayer?.invoke(this)
-            val p = (shared ?: PlayerConnection(this)).also { connectPlayer = it; connectShared = shared != null }
-            scope.launch {
-                if (shared == null) p.connect() else p.connected.first { it }
-                if (connectPlayer === p) com.opentune.data.connect.Connect.keepWith(p)
-            }
-        } else if (connectPlayer != null && connectLetGo == null) {
-            connectLetGo = scope.launch {
-                kotlinx.coroutines.delay(CONNECT_KEEP_MS)
-                releaseConnect()
-            }
-        }
-    }
-
-    private fun releaseConnect() {
-        connectLetGo?.cancel()
-        connectLetGo = null
-        val p = connectPlayer ?: return
-        connectPlayer = null
-        com.opentune.data.connect.Connect.keepWith(null)
-        if (!connectShared) p.disconnect()
-    }
-
     override fun onDestroy() {
         // The card comes down with the service, and the session closes with it,
         // now: a socket left to die on its own keeps the card up until Discord's
@@ -1375,7 +1223,7 @@ class PlaybackService : MediaLibraryService() {
         com.opentune.data.discord.DiscordRpc.closeSession()
         PreloadPlanner.detach(preloadHost)
         PlayingHereNotice.cancel(this)
-        releaseConnect()
+        connectKeeper.release()
         ExternalStreams.playing(null, null)
         // As the queue is saved while it plays, with shuffle, repeat and the songs queued by hand:
         // saved bare here, the last save before the app closed lost them all.
@@ -1400,10 +1248,7 @@ class PlaybackService : MediaLibraryService() {
         startupSelections.clear()
         soundEffects?.release()
         soundEffects = null
-        remoteSession?.release()
-        remoteSession = null
-        remotePlayer?.release()
-        remotePlayer = null
+        remote.release()
         mediaSession?.run {
             player.removeListener(playerListener)
             player.release()
@@ -1646,7 +1491,7 @@ class PlaybackService : MediaLibraryService() {
 
     private fun refreshButtons() {
         mediaSession?.setMediaButtonPreferences(mediaButtons())
-        remoteSession?.setMediaButtonPreferences(remoteButtons(remotePlayer?.device))
+        remote.refreshButtons()
         com.opentune.data.AppHooks.onPlayerChanged(this, mediaSession?.player)
     }
 
@@ -1759,8 +1604,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            localPlaying = isPlaying
-            keepConnect(keepsLocal() || remotePlaying)
+            connectKeeper.localPlaying(isPlaying)
             mediaSession?.player?.let { watchPlayed(it, isPlaying) }
             if (!isPlaying) mediaSession?.player?.let(listening::saveEpisodePosition)
             if (isPlaying && startRequestedAt > 0) {
@@ -3664,11 +3508,7 @@ class PlaybackService : MediaLibraryService() {
 
     private companion object {
         const val TAG = "PlaybackService"
-        /** How long after music stops the service keeps Connect going with the app closed. */
-        const val CONNECT_KEEP_MS = 10 * 60_000L
 
-        /** How long another device's session waits for this phone's player to start after a hand-over. */
-        const val HAND_OVER_WAIT_MS = 4_000L
 
         const val QUEUE_SAVE_MS = 5_000L
         /** A swap waits for the song to have played this much, with [UPGRADE_BUFFERED_MS] ahead of it... */
@@ -3716,12 +3556,8 @@ class PlaybackService : MediaLibraryService() {
         const val SEGMENT_POLL_MS = 250L
         const val SEGMENT_IDLE_POLL_MS = 1_000L
         const val SEGMENT_END_SLACK_MS = 500L
-        const val ACTION_LIKE = "com.opentune.LIKE"
         /** The most songs a widget's start command plays. */
         private const val MAX_SENT_SONGS = 300
-        const val ACTION_SHUFFLE = "com.opentune.SHUFFLE"
-        val LIKE_COMMAND = SessionCommand(ACTION_LIKE, Bundle.EMPTY)
-        val SHUFFLE_COMMAND = SessionCommand(ACTION_SHUFFLE, Bundle.EMPTY)
         /** Failed tracks in a row before playback stops on the error. */
         const val MAX_FAILED_IN_ROW = 3
         /** Playing this long means the track's stream really works. */
