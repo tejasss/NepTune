@@ -196,7 +196,7 @@ fun AppRoot(vm: PlayerViewModel) {
 
     // A newer release on GitHub, offered with an Update button. Checked each
     // time the app comes to the front and periodically while it stays there (the
-    // check itself goes online at most every few hours), since a music app
+    // check itself goes online at most every quarter of an hour), since a music app
     // is rarely started afresh.
     val appContext = androidx.compose.ui.platform.LocalContext.current
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current

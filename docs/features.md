@@ -394,13 +394,13 @@ Everything NepTune does, in detail. The short version is in the [README](../READ
   ringtone, notification sound or alarm. A downloaded song is copied to
   Ringtones/NepTune first, since the system can't read app storage.
 - **Export and import** of settings, history, likes and playlists as JSON.
-- **Updates in the app.** NepTune checks this repository's GitHub releases
-  every few hours: whenever the app comes to the front, hourly while it's
-  open, and twice a day in the background, with a notification when a new
-  version is out (or whenever you ask). When GitHub's API is over its
-  hourly limit, which happens often on mobile data where many phones share
-  one address, the latest release is read from the releases page instead.
-  It downloads the APK for your phone's processor, checks it against the release's SHA256SUMS and hands it to
+- **Updates in the app.** NepTune looks for a new release whenever it comes to the
+  front and while it's open, at most every quarter of an hour, and about once an hour in the
+  background, with a notification when there is one (or whenever you ask). It asks
+  NepTune's server, which looks on GitHub every few minutes for everyone. Without that it reads
+  the release list on the project's website, then asks GitHub's API, and when that's over its hourly limit, which happens often on
+  mobile data where many phones share one address, it reads the releases page instead.
+  It downloads the APK, checks it against the release's SHA256SUMS and hands it to
   Android's installer, which on Android 12 and newer usually doesn't ask again after the first time;
   a notification says when it's in. Updates are optional unless a release is marked critical. Android only installs an update signed with the same
   key as the installed app.

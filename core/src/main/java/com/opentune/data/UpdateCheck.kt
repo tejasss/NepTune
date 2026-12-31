@@ -19,6 +19,8 @@ import androidx.work.WorkerParameters
 import com.opentune.core.BuildConfig
 import com.opentune.data.DebugLog as Log
 import java.util.concurrent.TimeUnit
+import com.opentune.data.server.AppServer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +39,7 @@ import okhttp3.Request
  * Whether a newer OpenTune is published on GitHub Releases, and which of its
  * APKs fits this phone.
  *
+ * NepTune's server and the website are asked first (see [check]). Behind them,
  * GitHub's API allows 60 requests an hour from one address, and on mobile
  * data many phones share one, so it often says no. Then the latest release
  * is read from where github.com/…/releases/latest redirects to, which has no
@@ -47,16 +50,11 @@ object UpdateCheck {
     private const val LATEST_PAGE = "https://github.com/tejasss/NepTune/releases/latest"
     private const val DOWNLOADS = "https://github.com/tejasss/NepTune/releases/download"
     const val RELEASES_PAGE = "https://github.com/tejasss/NepTune/releases"
-    /** How often the automatic check goes online, at most. */
-    private const val AUTO_EVERY_MS = 6L * 60 * 60 * 1000
-    /**
-     * How often it goes online while a found release is waiting: on a day
-     * with several releases, the one offered should be the newest, not the
-     * first one this phone happened to see.
-     */
-    private const val RECHECK_FOUND_MS = 20L * 60 * 1000
-    /** The processors releases carry their own APK for; anything else gets the universal one. */
-    private val BUILT_FOR = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+    /** The two newest releases, as the release workflow writes them to the website. */
+    private const val SITE_LIST = "https://tejasss.github.io/NepTune/releases.json"
+    /** How often the automatic check goes online, at most: it looks as the app comes to the front and while it stays there. */
+    private const val AUTO_EVERY_MS = 15L * 60 * 1000
+    private val VERSION = Regex("""[0-9]{1,4}(\.[0-9]{1,4}){1,3}""")
     private val TAG_IN_URL = Regex("""/releases/tag/v?([0-9][0-9A-Za-z.\-]*)$""")
 
     /** One file attached to a release. */
@@ -79,30 +77,66 @@ object UpdateCheck {
         data class Failed(val reason: String) : Result
     }
 
-    suspend fun check(): Result = withContext(Dispatchers.IO) {
+    /**
+     * Whether there's a newer release. The automatic check asks NepTune's server first, which looks on GitHub
+     * for everyone every few minutes, then the website's own list, then GitHub. One the person asked for
+     * ([asked]), or an install about to start, goes to GitHub itself.
+     */
+    suspend fun check(asked: Boolean = false): Result = withContext(Dispatchers.IO) {
         val abis = Build.SUPPORTED_ABIS.toList()
-        val viaApi = runCatching {
-            Http.client.newCall(
-                Request.Builder().url(LATEST).header("Accept", "application/vnd.github+json").build(),
-            ).execute().use { r ->
-                if (r.code == 404) return@use Result.NoReleases
-                if (!r.isSuccessful) return@use Result.Failed("GitHub answered ${r.code}")
-                val release = parse(Json.parseToJsonElement(r.body?.string().orEmpty()).jsonObject, abis)
-                    ?: return@use Result.NoReleases
-                compare(release)
-            }
-        }.getOrElse { Result.Failed(it.message ?: "No connection") }
-        if (viaApi !is Result.Failed) return@withContext viaApi
-        // The API said no (usually its hourly limit); the release page's redirect has none.
-        Log.w(TAG, "Release API failed (${viaApi.reason}); reading the releases page")
-        runCatching {
-            Http.client.newCall(Request.Builder().url(LATEST_PAGE).build()).execute().use { r ->
-                if (!r.isSuccessful) return@use Result.Failed("GitHub answered ${r.code}")
-                val release = fromPage(r.request.url.toString(), abis) ?: return@use Result.NoReleases
-                compare(release)
-            }
-        }.getOrElse { viaApi }
+        val near: List<suspend () -> Result> = if (asked) emptyList() else listOf({ viaServer() }, { viaSite(abis) })
+        firstAnswer(near + listOf<suspend () -> Result>({ viaApi(abis) }, { viaPage(abis) }))
     }
+
+    /** The first of [ways] that isn't a failure; the last failure when they all are. */
+    internal suspend fun firstAnswer(ways: List<suspend () -> Result>): Result {
+        var last: Result = Result.Failed("No connection")
+        for (way in ways) {
+            last = try { way() } catch (e: CancellationException) { throw e } catch (e: Exception) { Result.Failed(e.message ?: "No connection") }
+            if (last !is Result.Failed) return last
+            Log.w(TAG, "One way to check failed: ${last.reason}")
+        }
+        return last
+    }
+
+    /** It says only a version and its notes; where the APK is, this app knows for itself. */
+    private suspend fun viaServer(): Result {
+        val reply = AppServer.ask(AppServer.Ask("GET", "release"))?.takeIf { it.status == 200 } ?: return Result.Failed("The server didn't answer")
+        return fromServer(reply)?.let(::compare) ?: Result.Failed("The server named no version")
+    }
+
+    internal fun fromServer(reply: AppServer.Reply): Release? =
+        reply.text("version")?.takeIf(VERSION::matches)?.let { released(it, reply.text("notes").orEmpty()) }
+
+    private fun viaSite(abis: List<String>): Result =
+        Http.client.newCall(Request.Builder().url(SITE_LIST).build()).execute().use { r ->
+            if (!r.isSuccessful) return@use Result.Failed("The website answered ${r.code}")
+            fromSite(Json.parseToJsonElement(r.body?.string().orEmpty()), abis)?.let(::compare) ?: Result.Failed("The website lists no release")
+        }
+
+    private fun viaApi(abis: List<String>): Result = Http.client.newCall(
+        Request.Builder().url(LATEST).header("Accept", "application/vnd.github+json").build(),
+    ).execute().use { r ->
+        if (r.code == 404) return@use Result.NoReleases
+        if (!r.isSuccessful) return@use Result.Failed("GitHub answered ${r.code}")
+        val release = parse(Json.parseToJsonElement(r.body?.string().orEmpty()).jsonObject, abis) ?: return@use Result.NoReleases
+        compare(release)
+    }
+
+    /** The API said no (usually its hourly limit); the release page's redirect has none. */
+    private fun viaPage(abis: List<String>): Result = Http.client.newCall(Request.Builder().url(LATEST_PAGE).build()).execute().use { r ->
+        if (!r.isSuccessful) return@use Result.Failed("GitHub answered ${r.code}")
+        compare(fromPage(r.request.url.toString()) ?: return@use Result.NoReleases)
+    }
+
+    /** The newest Android release in the website's list; null when there's none in it. */
+    internal fun fromSite(list: kotlinx.serialization.json.JsonElement, abis: List<String>): Release? =
+        (list as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.mapNotNull { o ->
+            val r = parse(o, abis)?.takeIf { it.apk != null && it.version.firstOrNull()?.isDigit() == true } ?: return@mapNotNull null
+            // It carries the release's highlights in place of its full notes.
+            val lines = (o["highlights"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
+            if (r.notes.isBlank() && lines.isNotEmpty()) r.copy(notes = lines.joinToString("\n") { "• $it" }) else r
+        }.maxWithOrNull { a, b -> if (isNewer(a.version, b.version)) 1 else if (isNewer(b.version, a.version)) -1 else 0 }
 
     private fun compare(release: Release): Result =
         if (isNewer(release.version, BuildConfig.VERSION_NAME)) Result.Newer(release) else Result.UpToDate
@@ -136,7 +170,7 @@ object UpdateCheck {
 
     /** A check made from settings: remembered like the automatic one, so the dot agrees with it. */
     suspend fun checkNow(context: Context): Result {
-        val result = check()
+        val result = check(asked = true)
         val prefs = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
         if (result !is Result.Failed) prefs.edit { putLong("checkedAt", System.currentTimeMillis()) }
         when (result) {
@@ -152,21 +186,25 @@ object UpdateCheck {
      * in /releases/tag/vX.Y.Z), with its files' addresses built from the
      * names every release uses. Sizes and notes aren't known this way.
      */
-    internal fun fromPage(finalUrl: String, abis: List<String>): Release? {
-        val version = TAG_IN_URL.find(finalUrl.substringBefore('?'))?.groupValues?.get(1) ?: return null
-        val abi = abis.firstOrNull { it in BUILT_FOR } ?: "universal"
-        val name = "NepTune-v$version-$abi.apk"
+    internal fun fromPage(finalUrl: String): Release? {
+        return released(TAG_IN_URL.find(finalUrl.substringBefore('?'))?.groupValues?.get(1) ?: return null)
+    }
+
+    /** Release [version], with its files where every release has them. */
+    private fun released(version: String, notes: String = ""): Release {
+        // The one APK every release has: which others it has can't be seen from here.
+        val name = "NepTune-v$version-universal.apk"
         return Release(
             version = version,
             page = "$RELEASES_PAGE/tag/v$version",
-            notes = "",
+            notes = notes,
             apk = Asset(name, "$DOWNLOADS/v$version/$name", 0),
             sums = Asset("SHA256SUMS.txt", "$DOWNLOADS/v$version/SHA256SUMS.txt", 0),
         )
     }
 
     /**
-     * The automatic check: online at most every few hours, otherwise the
+     * The automatic check: online at most every quarter of an hour, otherwise the
      * newer release a recent check found (in the app or in the background),
      * so a release found while the app was closed is still offered when it
      * opens. Null when there's nothing newer, or the user said "not now" to it.
@@ -174,8 +212,7 @@ object UpdateCheck {
     suspend fun checkIfDue(context: Context): Release? {
         val prefs = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
-        val every = if (found(prefs) != null) RECHECK_FOUND_MS else AUTO_EVERY_MS
-        if (now - prefs.getLong("checkedAt", 0) >= every) {
+        if (now - prefs.getLong("checkedAt", 0) >= AUTO_EVERY_MS) {
             val result = check()
             if (result !is Result.Failed) prefs.edit { putLong("checkedAt", now) }
             when (result) {
@@ -227,18 +264,19 @@ object UpdateCheck {
     /** Joins a remembered release's fields; not a character release notes contain. */
     private const val SEP = "\u001F"
 
-    /** Background checks, twice a day while automatic checks are on. */
+    /** Background checks, about once an hour while automatic checks are on, as Android finds the time. */
     fun schedule(context: Context) {
         val work = runCatching { WorkManager.getInstance(context) }.getOrNull() ?: return
         if (!com.opentune.data.settings.AppSettings.ui.value.checkForUpdates) {
             work.cancelUniqueWork(WORK)
             return
         }
-        val request = PeriodicWorkRequestBuilder<Worker>(12, TimeUnit.HOURS)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .setInitialDelay(2, TimeUnit.HOURS)
+        val request = PeriodicWorkRequestBuilder<Worker>(1, TimeUnit.HOURS)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build())
+            .setInitialDelay(1, TimeUnit.HOURS)
             .build()
-        work.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, request)
+        // Not KEEP: a phone that had the twice-a-day check of earlier versions would stay with it.
+        work.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
     private const val WORK = "update-check"
