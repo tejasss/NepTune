@@ -129,6 +129,44 @@ class TelegramDataSourceTest {
         source.close()
     }
 
+    @Test fun aLookupTelegramNeverAnswersFails() {
+        song()
+        // The connection went mid-question: TDLib never answers about the message.
+        val silent = object : com.opentune.data.telegram.TelegramClient by client {
+            override suspend fun message(chatId: Long, messageId: Long): TgMessage? = kotlinx.coroutines.awaitCancellation()
+        }
+        val source = TelegramDataSource { Telegram.Streaming(TelegramFiles(silent, store), TelegramFileReader(silent), inUse) { _, _ -> } }
+        source.limitMs = 200
+        try {
+            source.open(DataSpec(uri()))
+            fail("open should time out")
+        } catch (e: java.io.InterruptedIOException) {
+            fail("a timeout isn't an interrupted load")
+        } catch (e: java.io.IOException) {
+            // expected
+        }
+        source.close()
+    }
+
+    @Test fun tagsOfAFileThatNeverComesFail() {
+        song()
+        val silent = object : com.opentune.data.telegram.TelegramClient by client {
+            override suspend fun download(fileId: Int, offset: Long, limit: Long, priority: Int, synchronous: Boolean) = kotlinx.coroutines.awaitCancellation()
+        }
+        val media = com.opentune.data.telegram.TelegramRangeMedia(silent, TelegramFileReader(silent), 31, bytes.size.toLong(), limitMs = 200)
+        try {
+            media.readAt(0, ByteArray(100), 0, 100)
+            fail("the read should time out")
+        } catch (e: java.io.IOException) {
+            // expected
+        }
+        // The same part, once it does come, reads as usual.
+        val back = com.opentune.data.telegram.TelegramRangeMedia(client, TelegramFileReader(client), 31, bytes.size.toLong())
+        val read = ByteArray(100)
+        assertEquals(100, back.readAt(0, read, 0, 100))
+        assertArrayEquals(bytes.copyOfRange(0, 100), read)
+    }
+
     @Test fun aDeletedMessageFallsBackToAnotherCopy() {
         val m = song()
         val copy = audioMessage(-100666, 3, m.media!!.file, title = "Long Track")
