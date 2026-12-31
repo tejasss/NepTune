@@ -127,8 +127,10 @@ fun AudiobooksScreen(contentPadding: PaddingValues, onBack: () -> Unit, onOpenBo
         }
         item { SectionTitle(if (query.isBlank()) "Most listened to" else "Books") }
         val list = books
+        // Held here: the row is built later, when a retry may have cleared it.
+        val failed = error
         when {
-            error != null -> item { ErrorState(error!!, onRetry = { attempt++ }, modifier = Modifier.padding(top = 24.dp)) }
+            failed != null -> item { ErrorState(failed, onRetry = { attempt++ }, modifier = Modifier.padding(top = 24.dp)) }
             list == null -> item { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { com.opentune.ui.theme.AppLoading() } }
             list.isEmpty() -> item { Text("No books found", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             else -> items(list, key = { it.id }) { book -> BookRow(book) { onOpenBook(book.id) } }
