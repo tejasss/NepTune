@@ -98,21 +98,12 @@ fun LinkDeviceScreen(
     // NepTune link opens.
     if (scanning) com.opentune.ui.account.QrScannerDialog(onDismiss = { scanning = false }) { text ->
         scanning = false
-        val view = Intent(Intent.ACTION_VIEW, text.trim().toUri())
-        when (com.opentune.data.remote.ScannedCode.of(text)) {
-            com.opentune.data.remote.ScannedCode.SIGN_IN, com.opentune.data.remote.ScannedCode.WEB_SIGN_IN -> com.opentune.ui.account.PairingLinks.receive(view)
-            com.opentune.data.remote.ScannedCode.REMOTE -> {
-                Pills.info("That's the TV's code for using this phone as a remote. Pairing it as a remote now.", context)
-                com.opentune.ui.remote.RemoteCodes.pending.value = text.trim()
-                onRemote()
-            }
-            // A watch's or TV's devices code asks to add it; any other NepTune link opens.
-            com.opentune.data.remote.ScannedCode.OTHER_NEPTUNE ->
-                if (!com.opentune.ui.account.PairingLinks.receive(view)) com.opentune.ui.Links.receive(view)
-            com.opentune.data.remote.ScannedCode.NOT_NEPTUNE ->
-                if (com.opentune.ui.Links.parse(text) != null) com.opentune.ui.Links.receive(view)
-                else Pills.error("That isn't a NepTune code. On the TV, open Settings, then Account, and choose Sign in to show one.", context)
-        }
+        if (com.opentune.data.remote.ScannedCode.of(text) == com.opentune.data.remote.ScannedCode.REMOTE) {
+            Pills.info("That's the TV's code for using this phone as a remote. Pairing it as a remote now.", context)
+            com.opentune.ui.remote.RemoteCodes.pending.value = text.trim()
+            onRemote()
+        } else if (!com.opentune.ui.account.openScanned(text))
+            Pills.error("That isn't a NepTune code. On the TV, open Settings, then Account, and choose Sign in to show one.", context)
     }
     val signedIn by AccountStore.signedIn.collectAsState()
     if (casting) com.opentune.ui.cast.CastSheet { casting = false }

@@ -126,6 +126,8 @@ fun SearchScreen(
     onBrowse: (BrowseItem) -> Unit,
     /** Opens the page that names a song from what the microphone hears. */
     onRecognize: (() -> Unit)? = null,
+    /** The camera for any NepTune code, and this phone's own to show. */
+    onScan: (() -> Unit)? = null,
     /** Opens a playlist or saved album the library search found. */
     onOpenList: (LibraryList) -> Unit = {},
     /**
@@ -227,8 +229,9 @@ fun SearchScreen(
             trailingIcon = {
                 if (query.isNotEmpty()) {
                     IconButton(onClick = { vm.onQueryChange("") }) { Icon(ImageVector.vectorResource(AppIcons.Close), "Clear") }
-                } else if (onRecognize != null) {
-                    IconButton(onClick = onRecognize) { Icon(ImageVector.vectorResource(AppIcons.GraphicEq), "Name a song playing nearby") }
+                } else androidx.compose.foundation.layout.Row(Modifier.padding(end = 4.dp)) {
+                    if (onScan != null) IconButton(onClick = onScan) { Icon(ImageVector.vectorResource(AppIcons.QrCodeScanner), "Scan or show a code") }
+                    if (onRecognize != null) IconButton(onClick = onRecognize) { Icon(ImageVector.vectorResource(AppIcons.GraphicEq), "Name a song playing nearby") }
                 }
             },
             colors = TextFieldDefaults.colors(

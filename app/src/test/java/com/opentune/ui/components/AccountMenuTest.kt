@@ -45,9 +45,19 @@ class AccountMenuTest {
         assertEquals("settings", went)
     }
 
+    @Test fun scanOrShowACodeIsInTheMenu() {
+        var scans = 0
+        val scan = androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null)
+        compose.setContent { MaterialTheme(darkColorScheme()) { AccountMenu(AccountMenuNav({}, {}, {}, scan.value), onDismiss = {}) } }
+        compose.onNodeWithText("Scan or show a code").assertDoesNotExist()
+        scan.value = { scans++ }
+        compose.onNodeWithText("Scan or show a code").performClick()
+        assertEquals(1, scans)
+    }
+
     /** Over a busy light page, to build/screenshots/account-menu-light.png: the card must be solid. */
     @Test fun lightThemeCardIsSolid() {
-        val nav = AccountMenuNav({}, {}, {})
+        val nav = AccountMenuNav({}, {}, {}, scan = {})
         // A see-through surface colour, as the app's glass themes have, must still give a solid card.
         val scheme = androidx.compose.material3.lightColorScheme(
             surfaceContainerHigh = androidx.compose.ui.graphics.Color(0x66F3DDE4),

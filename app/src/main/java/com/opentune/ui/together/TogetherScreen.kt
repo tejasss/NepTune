@@ -235,6 +235,9 @@ internal fun StartRoom(
     val inviteIsChannel = invite != null && Channels.isChannel(invite)
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val context = LocalContext.current
+    var scanning by remember { mutableStateOf(false) }
+    if (scanning) com.opentune.ui.account.CodesDialog({ scanning = false })
+    val canScan = remember { com.opentune.ui.account.hasCamera(context) }
     val paste: () -> Unit = {
         val text = clipboard.getText()?.text.orEmpty()
         if (text.isBlank()) com.opentune.data.Pills.info(com.opentune.i18n.Tr.t("Nothing to paste"), context)
@@ -321,6 +324,11 @@ internal fun StartRoom(
                         } else Column {
                             Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.weight(1f)) { FieldLabel("Room or channel code", bottom = 0.dp) }
+                                if (canScan) androidx.compose.material3.TextButton(onClick = { scanning = true }, enabled = !opening) {
+                                    Icon(ImageVector.vectorResource(AppIcons.QrCodeScanner), null, Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Scan")
+                                }
                                 androidx.compose.material3.TextButton(onClick = paste, enabled = !opening) {
                                     Icon(ImageVector.vectorResource(AppIcons.ContentPaste), null, Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
@@ -342,7 +350,7 @@ internal fun StartRoom(
                                     turnedAway -> "Room codes never use 0, 1, I or O"
                                     parsed != null && name.isBlank() -> "Add your name above to join"
                                     parsed != null -> com.opentune.i18n.Tr.f("Ready to join {0}", parsed.pretty)
-                                    else -> "Type the code, or paste the code or invite link"
+                                    else -> if (canScan) "Type, scan or paste the code or invite link" else "Type the code, or paste the code or invite link"
                                 },
                                 Modifier.padding(start = 4.dp, top = 8.dp),
                                 style = MaterialTheme.typography.bodySmall,
