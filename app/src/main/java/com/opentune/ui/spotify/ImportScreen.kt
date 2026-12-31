@@ -182,12 +182,15 @@ fun ImportScreen(
         scope.launch {
             preview = Preview.Loading()
             preview = runCatching {
-                val (name, body) = withContext(Dispatchers.IO) { fileName(context, uri) to context.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() } }
+                val (name, body) = withContext(Dispatchers.IO) { fileName(context, uri) to (context.contentResolver.openInputStream(uri) ?: error("Couldn't read that file.")).use { it.readBytes().decodeToString() } }
                 val tracks = PlaylistCsv.parse(body)
                 if (tracks.isEmpty()) error("No songs found in that file. It needs track name and artist columns.")
                 text = ""
                 Preview.Ready(Found.FromCsv(name.substringBeforeLast('.').ifBlank { "Imported playlist" }, tracks))
-            }.getOrElse { Preview.Failed(it.message ?: "Couldn't read that file.") }
+            }.getOrElse {
+                if (it is CancellationException) throw it
+                Preview.Failed(it.message ?: "Couldn't read that file.")
+            }
         }
     }
 

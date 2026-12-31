@@ -35,6 +35,8 @@ import kotlinx.coroutines.launch
  */
 internal object LyricVideoEncoder {
     private const val TAG = "LyricVideoEncoder"
+    /** How long the encoder may take over its last frames, once there are no more to come. */
+    private const val END_LIMIT_NS = 60_000_000_000L
 
     /** The song's audio for the video: AAC samples ready to mux, and their format. */
     class Audio(val format: MediaFormat, val samples: List<Pair<ByteArray, MediaCodec.BufferInfo>>)
@@ -68,7 +70,11 @@ internal object LyricVideoEncoder {
         }
         suspend fun drain(end: Boolean) {
             if (end) codec.signalEndOfInputStream()
+            val since = System.nanoTime()
             while (true) {
+                // An encoder that has stopped answering fails the video, rather than waiting on it for good.
+                coroutineContext.ensureActive()
+                check(!end || System.nanoTime() - since < END_LIMIT_NS) { "The encoder never finished" }
                 val o = codec.dequeueOutputBuffer(info, if (end) 10_000 else 0)
                 when {
                     o == MediaCodec.INFO_TRY_AGAIN_LATER -> if (!end) return
