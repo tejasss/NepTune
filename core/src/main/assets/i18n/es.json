@@ -4489,7 +4489,7 @@
 "{0} sees this match too. They get your top artists, genres and songs.": "{0} también verá esta compatibilidad. Recibe tus artistas, géneros y canciones principales.",
 "{0} sees this match too. They get your name, “{1}”, and your top artists, genres and songs.": "{0} también verá esta compatibilidad. Recibe tu nombre, “{1}”, y tus artistas, géneros y canciones principales.",
 "My code": "Mi código",
-"Your code holds your name and your top artists, genres and songs, and nothing else about your listening. It goes only to whoever you show or send it to. When you add someone, they're sent your name so they can add you back, and nothing of your taste unless you share it.": "Tu código contiene tu nombre y tus artistas, géneros y canciones principales, y nada más sobre lo que escuchas. Solo llega a quien se lo muestras o envías. Cuando agregas a alguien, se le envía tu nombre para que pueda agregarte también, y nada de tus gustos a menos que los compartas.",
+"Your code holds your name and your top artists, genres and songs, and nothing else about your listening. It goes only to whoever you show or send it to, and a link you send works for about a month. When you add someone, they're sent your name so they can add you back, and nothing of your taste unless you share it.": "Tu código contiene tu nombre y tus artistas, géneros y canciones principales, y nada más sobre lo que escuchas. Solo llega a quien se lo muestras o envías. Un enlace que envías funciona durante un mes, más o menos. Cuando agregas a alguien, se le envía tu nombre para que pueda agregarte también, y nada de tus gustos a menos que los compartas.",
 "Scan a friend's code": "Escanear el código de un amigo",
 "Find by name": "Buscar por nombre",
 "Nobody here by that name": "No hay nadie aquí con ese nombre",
@@ -4519,5 +4519,9 @@
 "{0} friends": "{0} amigos",
 "Pending": "Pendientes",
 "You added them": "Le agregaste",
-"People who add you, and people you've added who don't have your card yet, wait here until you're friends.": "Quien te agrega y las personas que agregaste y aún no tienen tu tarjeta esperan aquí hasta que sean amigos."
+"People who add you, and people you've added who don't have your card yet, wait here until you're friends.": "Quien te agrega y las personas que agregaste y aún no tienen tu tarjeta esperan aquí hasta que sean amigos.",
+"Opening your friend's link…": "Abriendo el enlace de tu amigo…",
+"Making your link…": "Creando tu enlace…",
+"This link has run out. Ask your friend to send a new one.": "Este enlace ha caducado. Pide a tu amigo que te envíe uno nuevo.",
+"That link couldn't be opened. Check your connection and try again.": "No se pudo abrir ese enlace. Comprueba tu conexión e inténtalo de nuevo."
 }

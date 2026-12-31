@@ -21,8 +21,9 @@ import kotlin.math.roundToInt
 
 /**
  * One person's taste in brief, small enough for a QR code: a name, the artists, genres and songs
- * they play most. It's the whole of what Taste Match hands to a friend: the code (or link) holds
- * it all, so there's no server, no account, and nothing for anyone in between to keep.
+ * they play most. It's the whole of what Taste Match hands to a friend: the code holds it all, so
+ * showing one takes no account, no server and no connection. (A link sent in a message is made
+ * short with the help of a server that can't read it: see [TasteLinks].)
  *
  * Of the listening itself it says only what's most played and roughly how those compare, never
  * when anything was played or how many times.

@@ -4420,7 +4420,7 @@
 "{0} sees this match too. They get your top artists, genres and songs.": "{0}-ও এই ম্যাচ দেখবেন। তিনি আপনার সেরা শিল্পী, ধারা ও গান পাবেন।",
 "{0} sees this match too. They get your name, “{1}”, and your top artists, genres and songs.": "{0}-ও এই ম্যাচ দেখবেন। তিনি আপনার নাম “{1}” এবং আপনার সেরা শিল্পী, ধারা ও গান পাবেন।",
 "My code": "আমার কোড",
-"Your code holds your name and your top artists, genres and songs, and nothing else about your listening. It goes only to whoever you show or send it to. When you add someone, they're sent your name so they can add you back, and nothing of your taste unless you share it.": "আপনার কোডে আপনার নাম এবং সেরা শিল্পী, ধারা ও গান থাকে, আপনার শোনা সম্পর্কে আর কিছু নয়। আপনি যাঁকে দেখান বা পাঠান শুধু তাঁর কাছেই যায়। কাউকে যোগ করলে তাঁকে আপনার নাম পাঠানো হয়, যাতে তিনি আপনাকে পাল্টা যোগ করতে পারেন; আপনি শেয়ার না করলে আপনার পছন্দের কিছুই পাঠানো হয় না।",
+"Your code holds your name and your top artists, genres and songs, and nothing else about your listening. It goes only to whoever you show or send it to, and a link you send works for about a month. When you add someone, they're sent your name so they can add you back, and nothing of your taste unless you share it.": "আপনার কোডে আপনার নাম এবং সেরা শিল্পী, ধারা ও গান থাকে, আপনার শোনা সম্পর্কে আর কিছু নয়। আপনি যাঁকে দেখান বা পাঠান শুধু তাঁর কাছেই যায়। আপনার পাঠানো লিঙ্ক প্রায় এক মাস কাজ করে। কাউকে যোগ করলে তাঁকে আপনার নাম পাঠানো হয়, যাতে তিনি আপনাকে পাল্টা যোগ করতে পারেন; আপনি শেয়ার না করলে আপনার পছন্দের কিছুই পাঠানো হয় না।",
 "Scan a friend's code": "বন্ধুর কোড স্ক্যান করুন",
 "Find by name": "নাম দিয়ে খুঁজুন",
 "Nobody here by that name": "এই নামে এখানে কেউ নেই",
@@ -4450,5 +4450,9 @@
 "{0} friends": "{0} জন বন্ধু",
 "Pending": "অপেক্ষমাণ",
 "You added them": "আপনি যোগ করেছেন",
-"People who add you, and people you've added who don't have your card yet, wait here until you're friends.": "যাঁরা আপনাকে যোগ করেন, এবং যাঁদের আপনি যোগ করেছেন কিন্তু যাঁদের কাছে এখনও আপনার কার্ড নেই, তাঁরা বন্ধু হওয়া পর্যন্ত এখানে থাকেন।"
+"People who add you, and people you've added who don't have your card yet, wait here until you're friends.": "যাঁরা আপনাকে যোগ করেন, এবং যাঁদের আপনি যোগ করেছেন কিন্তু যাঁদের কাছে এখনও আপনার কার্ড নেই, তাঁরা বন্ধু হওয়া পর্যন্ত এখানে থাকেন।",
+"Opening your friend's link…": "আপনার বন্ধুর লিঙ্ক খোলা হচ্ছে…",
+"Making your link…": "আপনার লিঙ্ক তৈরি হচ্ছে…",
+"This link has run out. Ask your friend to send a new one.": "এই লিঙ্কের মেয়াদ শেষ হয়ে গেছে। আপনার বন্ধুকে নতুন একটি পাঠাতে বলুন।",
+"That link couldn't be opened. Check your connection and try again.": "লিঙ্কটি খোলা গেল না। আপনার সংযোগ দেখে আবার চেষ্টা করুন।"
 }

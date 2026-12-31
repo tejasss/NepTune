@@ -130,7 +130,7 @@ private fun MyCodesSheet(onDismiss: () -> Unit, onScan: (() -> Unit)?) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun MyCodes(codes: List<ShownCode>, onDismiss: () -> Unit, onScan: (() -> Unit)?) {
-    val context = LocalContext.current
+    val sendLink = com.opentune.ui.match.rememberSendLink()
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     val shown = codes.firstOrNull { it.id == picked } ?: codes.firstOrNull()
     FloatingCard(onDismiss = onDismiss, title = "My codes") {
@@ -155,10 +155,7 @@ internal fun MyCodes(codes: List<ShownCode>, onDismiss: () -> Unit, onScan: (() 
                 )
             }
             Row(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (shown != null) SheetButton("Send link", onClick = {
-                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${shown.send}\n${shown.link}")
-                    runCatching { context.startActivity(Intent.createChooser(send, Tr.t("Send link"))) }
-                }, icon = ImageVector.vectorResource(AppIcons.Share), modifier = Modifier.weight(1f))
+                if (shown != null) SheetButton("Send link", onClick = { sendLink(shown.link, Tr.t("Send link")) { "${shown.send}\n$it" } }, icon = ImageVector.vectorResource(AppIcons.Share), modifier = Modifier.weight(1f))
                 if (onScan != null) SheetButton("Scan", onClick = onScan, tone = SheetTone.Primary, icon = ImageVector.vectorResource(AppIcons.QrCodeScanner), modifier = Modifier.weight(1f))
             }
         }
