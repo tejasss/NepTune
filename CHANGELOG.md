@@ -10,6 +10,8 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-31
+
 - Friends: when a friend scans your Taste Match code they can share theirs back, so you both see the
   match. Everyone you've matched with is in Library › Friends.
 - Phone backup works with downloads: Android's own backup skipped the whole app once a few songs were

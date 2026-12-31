@@ -1,0 +1,4 @@
+• Friends: when a friend scans your Taste Match code they can share theirs back, so you both see the   match. Everyone you've matched with is in Library › Friends.
+• Phone backup works with downloads: Android's own backup skipped the whole app once a few songs were   downloaded. Now your history, playlists, likes, friends and settings come back after a reinstall.
+• Updates take fewer taps: on Android 12 and newer, once NepTune has updated itself, later updates go   in without Android asking again, and a notification says when it's done.
+• The app no longer stops working for being a few versions behind; only a critical update is required.
