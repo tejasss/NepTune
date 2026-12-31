@@ -33,6 +33,7 @@ import com.opentune.data.match.TasteBlocked
 import com.opentune.data.match.TasteCard
 import com.opentune.data.match.TasteCard.Taste
 import com.opentune.data.match.TasteLinks
+import com.opentune.data.server.AppServer
 import com.opentune.data.match.TasteMatches
 import com.opentune.data.match.TasteMatches.Circle
 import com.opentune.data.match.TasteMatches.Person
@@ -83,7 +84,7 @@ class FriendsPageTest {
 
     @Before fun settings() {
         com.opentune.data.match.TasteMailbox.cutOff()
-        com.opentune.data.match.TasteLinks.cutOff()
+        AppServer.cutOff()
         AppSettings.init(ApplicationProvider.getApplicationContext())
         AppSettings.updateUi { it.copy(reduceAnimation = true, reduceBlur = true) }
         File(ApplicationProvider.getApplicationContext<Application>().filesDir, "taste_matches.json").delete()
@@ -295,15 +296,16 @@ class FriendsPageTest {
 
     /** A server that keeps what it's given, as the real one does. */
     private val kept = mutableMapOf<String, String>()
-    private val server: suspend (String, String?) -> TasteLinks.Reply? = { path, body ->
-        if (body == null) kept[path.substringAfter('/')]?.let { TasteLinks.Reply(200, it) } ?: TasteLinks.Reply(404, "{}")
-        else { kept["AAAAAAAAAA"] = body; TasteLinks.Reply(201, """{"id":"AAAAAAAAAA","expiresAt":"2099-01-01T00:00:00Z"}""") }
+    private val server: suspend (AppServer.Ask) -> AppServer.Reply? = { ask ->
+        val path = ask.path; val body = ask.body
+        if (body == null) kept[path.substringAfter('/')]?.let { AppServer.Reply(200, it) } ?: AppServer.Reply(404, "{}")
+        else { kept["AAAAAAAAAA"] = body; AppServer.Reply(201, """{"id":"AAAAAAAAAA","expiresAt":"2099-01-01T00:00:00Z"}""") }
     }
     private fun toast() = org.robolectric.shadows.ShadowToast.getTextOfLatestToast()
 
     @Test fun aShortLinkOpensLikeAWholeOne() {
         TasteMatches.setName("Riya")
-        TasteLinks.cutOff(server)
+        AppServer.cutOff(server)
         val link = kotlinx.coroutines.runBlocking { TasteLinks.toSend(asha.link) }
         assertTrue(link.length < asha.link.length)
         show { TasteMatchScreen(PaddingValues(), link, {}, {}) }
@@ -313,7 +315,7 @@ class FriendsPageTest {
     }
 
     @Test fun aShortLinkThatDoesntOpenSaysWhy() {
-        TasteLinks.cutOff(server)
+        AppServer.cutOff(server)
         val link = kotlinx.coroutines.runBlocking { TasteLinks.toSend(asha.link) }
         kept.clear()
         show { TasteMatchScreen(PaddingValues(), link, {}, {}) }
@@ -321,9 +323,9 @@ class FriendsPageTest {
     }
 
     @Test fun withoutAConnectionAShortLinkSaysSo() {
-        TasteLinks.cutOff(server)
+        AppServer.cutOff(server)
         val link = kotlinx.coroutines.runBlocking { TasteLinks.toSend(asha.link) }
-        TasteLinks.cutOff()
+        AppServer.cutOff()
         show { TasteMatchScreen(PaddingValues(), link, {}, {}) }
         compose.waitUntil(5_000) { toast()?.contains("Check your connection") == true }
     }
@@ -335,7 +337,7 @@ class FriendsPageTest {
     }
 
     @Test fun whatIsSentIsShortAndTheWholeCardWithoutTheServer() {
-        TasteLinks.cutOff { path, body -> kotlinx.coroutines.delay(50); server(path, body) }
+        AppServer.cutOff { kotlinx.coroutines.delay(50); server(it) }
         lateinit var send: SendLink
         show { send = rememberSendLink() }
         compose.runOnIdle { repeat(3) { send(asha.link, "Send") { "Look: $it" } } }
@@ -344,10 +346,45 @@ class FriendsPageTest {
         assertTrue(text!!, text!!.startsWith("Look: https://tejasss.github.io/NepTune/match/#AAAAAAAAAA") && text!!.length < 85)
         compose.waitForIdle()
         assertNull("tapped three times, sent once", sent())
-        TasteLinks.cutOff()
+        AppServer.cutOff()
         compose.runOnIdle { send(asha.link, "Send") { it } }
         text = null
         compose.waitUntil(5_000) { text = text ?: sent(); text != null }
         assertEquals(asha.link, text)
+    }
+
+    // ---- Notifications ----
+
+    @Test fun notificationsAreOfferedOnceAndSwitchedBelow() {
+        var turned: Boolean? = null; var refused = false
+        show { FriendsPage(circle, me, PaddingValues(), {}, actions = FriendActions(notify = { turned = it }, noNotify = { refused = true }), offerTelling = true) }
+        save("friends-notify-offer")
+        shows("Google's push service carries only a signal")
+        compose.onNodeWithText("Turn on").performClick(); assertEquals(true, turned)
+        compose.onAllNodesWithText("Not now")[1].performClick(); assertTrue(refused)
+    }
+
+    @Test fun theSwitchTurnsThemOff() {
+        var turned: Boolean? = null
+        show { FriendsPage(Circle(), me, PaddingValues(), {}, actions = FriendActions(notify = { turned = it }), told = true) }
+        compose.onAllNodesWithText("Know when a friend adds you?").assertCountIs(0)
+        compose.onNodeWithText("Notify me about friends").performClick(); assertEquals(false, turned)
+    }
+
+    @Test fun aNotificationNamesThemAndOpensFriends() {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        com.opentune.push.FriendPush.notify(app, listOf(TasteMatches.Arrival(key(3), "Ravi", TasteMatches.Arrival.Kind.FOLLOW), TasteMatches.Arrival(key(4), "Zoya", TasteMatches.Arrival.Kind.MATCH, 84), TasteMatches.Arrival(key(3), "Ravi", TasteMatches.Arrival.Kind.REQUEST)))
+        val all = org.robolectric.Shadows.shadowOf(app.getSystemService(android.app.NotificationManager::class.java)).allNotifications
+        assertEquals("one a person, their latest", setOf("Ravi wants to follow you back", "Zoya matched with you: 84%"), all.map { it.extras.getString("android.title") }.toSet())
+        com.opentune.ui.Links.receive(org.robolectric.Shadows.shadowOf(all[0].contentIntent).savedIntent)
+        assertEquals(com.opentune.ui.LinkTarget.Friends, com.opentune.ui.Links.incoming.value)
+        com.opentune.ui.Links.consumed()
+    }
+
+    @Test fun nothingOfFirebaseStartsUntilItsTurnedOn() {
+        com.opentune.push.FriendPush.init(ApplicationProvider.getApplicationContext())
+        assertTrue(com.google.firebase.FirebaseApp.getApps(ApplicationProvider.getApplicationContext()).isEmpty())
+        assertTrue(!com.opentune.push.FriendPush.on.value && com.opentune.push.FriendPush.offer.value)
     }
 }

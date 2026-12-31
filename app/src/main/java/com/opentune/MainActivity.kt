@@ -281,6 +281,8 @@ class MainActivity : ComponentActivity(), PipHost {
         lifecycleScope.launch { com.opentune.data.UpdateLock.refresh(this@MainActivity) }
         // A friend may have answered this phone's Taste Match code while the app was closed.
         com.opentune.data.match.TasteMailbox.visit()
+        com.opentune.data.OnlineBackup.visit()
+        com.opentune.push.FriendPush.visit()
         // Playlist changes that couldn't reach YouTube Music last time try again.
         if (com.opentune.data.library.PlaylistSync.pending.value.isNotEmpty()) com.opentune.data.library.PlaylistSync.flush()
     }

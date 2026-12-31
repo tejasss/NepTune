@@ -358,6 +358,9 @@ object TasteMatches {
 
     // ---- Messages back and forth (see TasteMail) ----
 
+    /** The public half of [mailKey]: whose mail this phone takes. */
+    fun publicKey(): String = Schnorr.publicKey(mailKey().hexToBytes()).toHex()
+
     internal fun mailKey(): String {
         if (doc.value.mailKey == null) update { d -> if (d.mailKey != null) d else d.copy(mailKey = TasteMail.newKey().toHex()) }
         return doc.value.mailKey!!

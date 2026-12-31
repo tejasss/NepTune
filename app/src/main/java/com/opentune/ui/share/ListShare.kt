@@ -2,8 +2,13 @@ package com.opentune.ui.share
 
 import android.content.Context
 import android.content.Intent
+import com.opentune.data.Pills
+import com.opentune.data.library.SentPlaylists
+import com.opentune.data.library.SongRef
 import com.opentune.data.model.Song
+import com.opentune.i18n.Tr
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -34,8 +39,9 @@ object ListShare {
         send(context, "$title\nhttps://open.spotify.com/playlist/$spotifyId", title, covers, subtitle)
 
     /**
-     * A playlist made in the app has no address of its own, so it goes as
-     * its songs, each with its link, up to [MAX_SONGS] of them.
+     * A playlist made in the app has no address of its own. Without a link
+     * made for it, it goes as its songs, each with its link, up to
+     * [MAX_SONGS] of them.
      */
     internal fun localText(name: String, songs: List<Song>): String = buildString {
         append(name).append(" · ").append(songs.size).append(if (songs.size == 1) " song" else " songs").append('\n')
@@ -48,8 +54,20 @@ object ListShare {
         append("\n\nShared from NepTune")
     }
 
-    fun shareLocal(context: Context, name: String, songs: List<Song>) =
-        send(context, localText(name, songs), name, songs.map { it.thumbnailUrl }, countLine(songs.size))
+    /** As a short link to the list itself, when NepTune's server can keep it (see [SentPlaylists]); as its songs otherwise. */
+    fun shareLocal(context: Context, name: String, songs: List<Song>) {
+        val app = context.applicationContext
+        scope.launch {
+            val slow = launch { delay(600); Pills.info(Tr.t("Making your link…"), app) }
+            val refs = songs.map(SongRef::of)
+            val link = withContext(Dispatchers.Default) { SentPlaylists.make(name, refs) }
+            slow.cancel()
+            // Only what the link holds is counted: the phone's own files stay behind.
+            val count = SentPlaylists.sendable(refs).size.coerceAtMost(SentPlaylists.MAX_SONGS)
+            if (link != null) send(context, "$name · ${countLine(count)}\n$link", name, songs.map { it.thumbnailUrl }, countLine(count))
+            else send(context, localText(name, songs), name, songs.map { it.thumbnailUrl }, countLine(songs.size))
+        }
+    }
 
     /**
      * The pictures for a list's card: for a playlist, up to four of its songs'

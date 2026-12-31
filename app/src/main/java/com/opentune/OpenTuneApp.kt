@@ -68,6 +68,7 @@ class OpenTuneApp : Application(), SingletonImageLoader.Factory {
             com.opentune.data.telegram.Telegram.clientFactory = { com.opentune.telegram.TdlTelegramClient() }
         }
         com.opentune.data.Core.init(this)
+        com.opentune.push.FriendPush.init(this)
         // Tips at first use: which were seen, and none while the welcome is up.
         com.opentune.data.tips.Tips.init(this)
         com.opentune.data.tips.Tips.welcoming = {

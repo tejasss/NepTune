@@ -292,14 +292,7 @@ fun AppRoot(vm: PlayerViewModel) {
     LaunchedEffect(Unit) { com.opentune.ui.components.QueueNotices.messages.collect { com.opentune.data.Pills.done(it) } }
     LaunchedEffect(Unit) {
         com.opentune.data.match.TasteMatches.arrivals.collect { a ->
-            val who = a.name.ifBlank { com.opentune.i18n.Tr.t("A friend") }
-            com.opentune.data.Pills.info(
-                when (a.kind) {
-                    com.opentune.data.match.TasteMatches.Arrival.Kind.FOLLOW -> com.opentune.i18n.Tr.f("{0} added you", who)
-                    com.opentune.data.match.TasteMatches.Arrival.Kind.REQUEST -> com.opentune.i18n.Tr.f("{0} wants to follow you back", who)
-                    com.opentune.data.match.TasteMatches.Arrival.Kind.MATCH -> com.opentune.i18n.Tr.f("{0} matched with you: {1}%", who, a.percent)
-                },
-            )
+            com.opentune.data.Pills.info(com.opentune.push.FriendPush.words(a))
         }
     }
     LaunchedEffect(Unit) { com.opentune.playback.SmartShuffle.notices.collect { com.opentune.data.Pills.info(it) } }
@@ -503,6 +496,8 @@ fun AppRoot(vm: PlayerViewModel) {
             is LinkTarget.SpotifyImport -> nav.navigate("import?link=${Uri.encode(link.text)}")
             is LinkTarget.Together -> { playerOpen = false; nav.navigate("together?code=${link.code}" + link.channel?.let { "&channel=${Uri.encode(it)}" }.orEmpty()) }
             is LinkTarget.TasteMatch -> { playerOpen = false; nav.navigate("match?link=${Uri.encode(link.text)}") }
+            is LinkTarget.Friends -> { playerOpen = false; nav.navigate("match") { launchSingleTop = true } }
+            is LinkTarget.SentPlaylist -> { playerOpen = false; nav.navigate("sent-playlist?link=${Uri.encode(link.text)}") }
             is LinkTarget.Connect -> { playerOpen = false; nav.navigate("connect?join=${Uri.encode(link.secret)}") }
             is LinkTarget.TvRemote -> { playerOpen = false; com.opentune.ui.remote.RemoteCodes.pending.value = link.code; nav.navigate("tv-remote") { launchSingleTop = true } }
             is LinkTarget.Recognize -> { playerOpen = false; nav.navigate("recognize?listen=true") { launchSingleTop = true } }
@@ -1008,6 +1003,9 @@ fun AppRoot(vm: PlayerViewModel) {
                             // Only while it's the page showing: a match removed leaves on its own (as a smart playlist does).
                             com.opentune.ui.match.TasteFriendScreen(e.arguments?.getString("who").orEmpty(), content, actions, onBack = { if (nav.currentBackStackEntry == e) nav.popBackStack() },
                                 onOpenPlaylist = { copy -> pages.open("playlist/${Uri.encode(copy)}") }, onTogether = { pages.open("together") })
+                        }
+                        page("sent-playlist?link={link}", listOf(navArgument("link") { type = NavType.StringType; defaultValue = "" })) { e ->
+                            com.opentune.ui.share.SentPlaylistScreen(e.arguments?.getString("link").orEmpty(), content, actions, onBack = { nav.popBackStack() }, onOpenPlaylist = { id -> pages.open("playlist/${Uri.encode(id)}") })
                         }
                         page("pace") { com.opentune.ui.pace.PaceScreen(content, actions, onBack = { nav.popBackStack() }) }
                         page("server") { ServerScreen(content, actions, serverNav, onBack = { nav.popBackStack() }) }

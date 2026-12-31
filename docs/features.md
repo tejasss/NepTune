@@ -191,15 +191,27 @@ Everything NepTune does, in detail. The short version is in the [README](../READ
   for their card; it comes only if they tap Share. Either side can share later or send again. What the app
   says of a message is what it knows: waiting to send, sent, and delivered only once the other phone said
   so. Before your name is ever sent, NepTune shows it to you and asks. You can unfollow, remove a
-  follower, block and unblock; someone who already has your card may keep it. There's no account
-  and no push notification: messages travel over the same public relays rooms use, signed by the
-  sender and sealed so only the other phone can open them, relays are asked to drop them after a week, and
-  they're picked up the next time NepTune is opened. Both of you need 1.13.1 or newer to be told
+  follower, block and unblock; someone who already has your card may keep it. There's no account:
+  messages travel over the same public relays rooms use and through NepTune's own server, signed by the
+  sender and sealed so only the other phone can open them, and are dropped after about a week. They're picked up
+  when NepTune is opened. "Notify me about friends", off until you turn it on, also says so while it's closed: the server
+  has Google's push service wake the app with a signal that something came, never who or what, and the app
+  fetches and opens it itself. It needs Google Play services. Both of you need 1.13.1 or newer to be told
   who added you: older versions take a shared card, and don't say when they've added someone. "Send link" makes a short link:
   the card is encrypted on the phone and kept on NepTune's server for 30 days, and its key is only in the
   link, after the `#`, so the server can't read it. Without a connection to it the link holds the whole card, as the QR code
   always does. A code never says when or how
   many times you played something, and songs and artists you've hidden stay out of it.
+- **Playlists as short links.** Share on a playlist made in the app sends one link in place of a list of
+  songs. In NepTune it opens as a list to play or save; in a browser it shows the songs, each a link to YouTube
+  Music. The list is encrypted on the phone, kept on NepTune's server for 30 days, and its key is only in
+  the link. Up to 500 songs go, those on YouTube Music. Without a connection the songs themselves are sent, as before.
+- **Online backup.** Settings › Backup and restore › Online backup, off until you turn it on, keeps an
+  encrypted copy of what Export backup saves on NepTune's server, for moving to a new phone. You get a
+  20-character recovery code; everything needed to find and open the copy is made from it and it never leaves the
+  phone, so without it nobody can, us included. It saves about once a day as the app opens, on Wi-Fi (or
+  any connection after a week), and is kept for a year or so after the last save. Restore from a code shows what it
+  found before replacing anything. When two phones save under one code, the one that's behind stops and asks.
 - **Pace mode.** Songs in step with a walk or a run (Settings › Playback › Pace mode, or the player's "…").
   The pace is the steps your phone counts, or one you set. Each song is sped up or slowed down
   by up to 8 % to meet it, at its own pitch: a step to each beat, two to each, or one to every

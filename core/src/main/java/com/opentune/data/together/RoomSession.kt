@@ -61,6 +61,8 @@ internal interface RoomTransport {
     val connected: StateFlow<Int>
     fun start()
     fun publish(event: NostrEvent): Boolean
+    /** [quiet]: nobody need be woken for it. Only NepTune's server can wake anyone; a relay takes it as any other. */
+    fun publish(event: NostrEvent, quiet: Boolean): Boolean = publish(event)
     fun close()
     /** When the relays last said anything at all: the sign that this phone is still online. */
     val heardAt: Long get() = System.currentTimeMillis()

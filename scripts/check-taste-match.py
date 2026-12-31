@@ -1,4 +1,4 @@
-"""Taste Match link page: mobile layout and safe launch targets; no external app is launched."""
+"""Taste Match and shared playlist link pages: mobile layout and safe launch targets; no external app is launched."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -57,5 +57,25 @@ with sync_playwright() as p:
     for down in ({'fail': True}, {'status': 503, 'json': {}}):
         said, href = open_short(**down)
         assert 'reach' in said and href == f'intent://match/WebAndApp2{secret}#Intent;scheme=opentune;package=com.opentune;end'
+    # A playlist, the same one as in SentPlaylistsTest.kt: its songs show as text, whatever is written in them.
+    songs = 'AAECAwQFBgcICQoL6JpdGA9ZSovs8VNfbIfAJnPsaT2Yq-GV_VGmz3G7SrJx-3wBuApiJYuKrc2Z_XF2Ub4F3z2VncLooIJ3GRGhonVMeOYYe0xPJMeg8BRiitDbOW4GSkCUDvvYgSypirt0uepkXgExWVuSCsw0S1iPCVWTaUvdDvR9msiU2qB4VOB9pko2CLhzJQ-RgFA47J_0wjGA1-tfR5CHleKwuznNZwDVzoMgKSKS_6NRokORMmTY4hTKgS-V4ADYwgSAPU8D-D_iWJSTyl9ZGtKD-s1cThBUmD9o2MOvFW63MQ'
+    listed = browser.new_page(user_agent='Android Chrome', viewport={'width': 320, 'height': 800})
+    listed.on('dialog', lambda d: (_ for _ in ()).throw(AssertionError('a script in a song title ran')))
+    state = {'status': 200, 'json': {'data': songs}}
+    listed.route('https://neptune-server-pi.vercel.app/**', lambda r: r.fulfill(headers={'Access-Control-Allow-Origin': '*'}, **state))
+    def open_list(code='PlaylistABk3yOfTwentyTwoLetters1'):
+        listed.goto('about:blank'); listed.goto((root / 'site/playlist/index.html').as_uri() + '#' + code)
+        listed.wait_for_function("!document.getElementById('message').textContent.startsWith('Opening')")
+        return listed.locator('#message').inner_text()
+    assert open_list().startswith('2 songs')
+    assert listed.locator('#name').inner_text() == 'Late <b>night</b> drives'
+    assert listed.locator('#songs li').count() == 2 and listed.locator('#songs img').count() == 0
+    assert listed.locator('#songs a').first.get_attribute('href') == 'https://music.youtube.com/watch?v=dQw4w9WgXcQ'
+    assert listed.locator('#open').get_attribute('href') == 'intent://playlist/PlaylistABk3yOfTwentyTwoLetters1#Intent;scheme=opentune;package=com.opentune;end'
+    assert listed.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    listed.screenshot(path=str(reports / 'shared-playlist.png'))
+    assert 'incomplete' in open_list('short') and 'incomplete' in open_list('PlaylistAB' + 'x' * 22)
+    state.update(status=404, json={}); assert 'run out' in open_list()
+    state.update(status=503); assert 'reach' in open_list() and listed.locator('#open').is_visible()
     browser.close()
-print('Taste Match link checks passed at 320–768px; broken links cannot launch the app.')
+print('Taste Match and playlist link checks passed at 320–768px; broken links cannot launch the app.')

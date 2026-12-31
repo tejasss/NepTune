@@ -28,6 +28,8 @@ sealed interface LinkTarget {
     data class Together(val code: String, /** The channel's name, from a channel's link. */ val channel: String? = null) : LinkTarget
     /** A friend's Taste Match card: the whole text it came in, read by the page. */
     data class TasteMatch(val text: String) : LinkTarget
+    /** A playlist someone made in NepTune and sent: the whole text its link came in. */
+    data class SentPlaylist(val text: String) : LinkTarget
     /** A link adding this phone to the person's devices (see Connect). */
     data class Connect(val secret: String) : LinkTarget
     /** A TV's code for pairing this phone as its remote (opentune://remote/…). */
@@ -40,6 +42,8 @@ sealed interface LinkTarget {
     data object ShuffleLiked : LinkTarget
     data object ShuffleDownloads : LinkTarget
     data object Search : LinkTarget
+    /** The Friends page, from a notification. */
+    data object Friends : LinkTarget
 }
 
 /**
@@ -55,6 +59,8 @@ object Links {
     const val ACTION_SHUFFLE_LIKED = "com.opentune.action.SHUFFLE_LIKED"
     const val ACTION_SHUFFLE_DOWNLOADS = "com.opentune.action.SHUFFLE_DOWNLOADS"
     const val ACTION_SEARCH = "com.opentune.action.SEARCH"
+    /** From a friend's notification. */
+    const val ACTION_FRIENDS = "com.opentune.action.FRIENDS"
 
     fun parse(text: String?): LinkTarget? {
         // A channel by its handle, as a link or just "@name": only YouTube knows which channel it is.
@@ -125,6 +131,7 @@ object Links {
             ACTION_SHUFFLE_LIKED -> { _incoming.value = LinkTarget.ShuffleLiked; return }
             ACTION_SHUFFLE_DOWNLOADS -> { _incoming.value = LinkTarget.ShuffleDownloads; return }
             ACTION_SEARCH -> { _incoming.value = LinkTarget.Search; return }
+            ACTION_FRIENDS -> { _incoming.value = LinkTarget.Friends; return }
         }
         if (intent.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
             _incoming.value = LinkTarget.PlaySearch(intent.getStringExtra(SearchManager.QUERY).orEmpty())
@@ -144,6 +151,7 @@ object Links {
         com.opentune.data.connect.ConnectGroup.parse(text)?.let { return LinkTarget.Connect(it.encoded) }
         com.opentune.data.together.RoomCode.find(text)?.let { return LinkTarget.Together(it.raw, com.opentune.data.together.Channels.nameIn(text)) }
         if (text != null && com.opentune.data.match.TasteCard.looksLike(text)) return LinkTarget.TasteMatch(text)
+        if (com.opentune.data.library.SentPlaylists.isIn(text)) return LinkTarget.SentPlaylist(text!!)
         if (text != null && com.opentune.data.spotify.Spotify.looksLikeSpotify(text)) return LinkTarget.SpotifyImport(text)
         parse(text)?.let { return it }
         com.opentune.data.links.MusicLinks.linkIn(text)?.let { return LinkTarget.Elsewhere(it) }
