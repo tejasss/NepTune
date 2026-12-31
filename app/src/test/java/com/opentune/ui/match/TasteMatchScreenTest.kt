@@ -71,12 +71,13 @@ class TasteMatchScreenTest {
     @Before fun settings() {
         AppSettings.init(ApplicationProvider.getApplicationContext())
         AppSettings.updateUi { it.copy(reduceAnimation = true, reduceBlur = true) }
+        com.opentune.data.match.TasteMailbox.cutOff()
         TasteMatches.init(ApplicationProvider.getApplicationContext())
     }
 
     @After fun reset() {
         AppSettings.updateUi { it.copy(reduceAnimation = false, reduceBlur = false) }
-        TasteMatches.remove(2)
+        TasteMatches.unfollow("id:2")
     }
 
     private fun show(dark: Boolean, content: @Composable () -> Unit) {
@@ -95,23 +96,21 @@ class TasteMatchScreenTest {
         File("build/screenshots").apply { mkdirs() }.resolve("$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun home(dark: Boolean, mine: TasteCard?, name: String, friends: List<TasteFriend> = listOf(TasteFriend(asha.code, 1))) {
-        show(dark) { TasteMatchPage(mine, friends, PaddingValues(), {}, {}, {}, {}) }
-        save(name)
-    }
-
-    @Test fun codePageDark() {
-        home(true, me, "taste-home-dark")
+    @Test fun codeSheetDark() {
+        show(true) { MyCode(me, {}, {}) }
+        save("taste-code-dark")
         compose.onNodeWithContentDescription("Your Taste Match code").assertIsDisplayed()
         compose.onNodeWithText("Riya").assertIsDisplayed()
+        // What adding someone sends is said beside the code.
+        compose.onNodeWithText("they're sent your name so they can add you back", substring = true).assertIsDisplayed()
     }
 
-    @Test fun codePageLight() = home(false, me, "taste-home-light")
+    @Test fun codeSheetLight() { show(false) { MyCode(me, {}, {}) }; save("taste-code-light") }
 
-    @Test fun codePageBeforeThereIsEnough() {
-        home(true, me.copy(artists = me.artists.take(1)), "taste-home-new", emptyList())
+    @Test fun codeSheetBeforeThereIsEnough() {
+        val new = me.copy(artists = me.artists.take(1))
+        show(true) { MyCode(new, {}, {}) }
         compose.onNodeWithText("Send link").assertDoesNotExist()
-        compose.onNodeWithText("Scan a friend's").assertIsDisplayed()
     }
 
     private fun friend(dark: Boolean, name: String, known: Map<String, SongRef> = names, looked: Boolean? = true, saved: (List<Song>) -> Unit = {}) {
@@ -187,16 +186,16 @@ class TasteMatchScreenTest {
     }
 
     @Test fun aFriendIsKeptOnceAndTheirNewerCodeWins() {
-        assertEquals(TasteMatches.Added.Friend(2), TasteMatches.add(asha))
+        assertEquals(TasteMatches.Added.Friend("id:2"), TasteMatches.add(asha))
         val newer = asha.copy(day = asha.day + 3, name = "Asha K")
         TasteMatches.add(newer)
         TasteMatches.add(asha) // the old link again
         assertEquals(listOf("Asha K"), TasteMatches.friends.value.map { it.card?.name })
         val kept = TasteMatches.exportJson()
-        TasteMatches.remove(2)
-        assertNull(TasteMatches.friend(2))
+        TasteMatches.unfollow("id:2")
+        assertNull(TasteMatches.friend("id:2"))
         TasteMatches.importJson(kept)
-        assertEquals(newer, TasteMatches.friend(2)?.card)
+        assertEquals(newer, TasteMatches.friend("id:2")?.card)
     }
 
     @Test fun yourOwnCodeAndABrokenOneAreToldApart() {

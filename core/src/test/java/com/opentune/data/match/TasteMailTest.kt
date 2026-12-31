@@ -92,18 +92,22 @@ class TasteMailTest {
         History.addImported((0 until 8).map { PlayRecord(ids(8)[it], "S$it", "Artist ${it % 4}", playedAt = System.currentTimeMillis() - it * 1000) })
     }
 
-    @After fun tearDown() = History.clear()
+    @After fun tearDown() {
+        runBlocking { TasteMailbox.stop() }
+        History.clear()
+    }
 
     @Test fun sharingBackReachesTheFriend() = runBlocking {
         TasteMatches.add(card(7, ashaPublic))
-        assertNull(TasteMatches.friend(7)!!.sharedAt)
-        TasteMatches.shareBack(7)
+        assertNull(TasteMatches.friend(ashaPublic)!!.sharedAt)
+        TasteMatches.shareBack(ashaPublic)
         val sent = withTimeout(10_000) { relays.taken.first { it.isNotEmpty() } }.single()
         val mine = TasteCard.decode(TasteMail.open(sent, asha)!!)!!
         assertEquals(TasteMatches.currentCard().id, mine.id)
         assertTrue(mine.enough)
-        assertNotNull(TasteMatches.friend(7)!!.sharedAt)
-        withTimeout(10_000) { TasteMatches.outbox.first { it.isEmpty() } }
+        assertNotNull(TasteMatches.friend(ashaPublic)!!.sharedAt)
+        // Gone once, and kept to be asked after: Asha's phone hasn't said it came.
+        withTimeout(10_000) { TasteMatches.outbox.first { all -> all.single().tries == 1 } }
         Unit
     }
 
@@ -116,19 +120,24 @@ class TasteMailTest {
         val a = withTimeout(10_000) { heard.first { it != null } }!!
         assertEquals("Asha", a.name)
         assertTrue(a.percent > 50)
-        assertNotNull("they have it already, so nobody is asked to share back", TasteMatches.friend(9)!!.sharedAt)
+        assertNotNull("they have it already, so nobody is asked to share back", TasteMatches.friend(ashaPublic)!!.sharedAt)
         // Taken off the list, the same mail (still on the relays) doesn't bring them back.
-        TasteMatches.remove(9)
+        TasteMatches.unfollow(ashaPublic)
         assertFalse(TasteMatches.firstSight(relays.waiting.single().id))
+    }
+
+    /** A card as 1.13 sent them: the bare code, sealed and not signed. */
+    private fun old(card: TasteCard) {
+        val me = Schnorr.publicKey(TasteMatches.mailKey().hexToBytes()).toHex()
+        TasteMail.read(card.code, me, System.currentTimeMillis())?.let { TasteMatches.received(it, TasteMail.newMid()) }
     }
 
     @Test fun aStrangerCantTakeAFriendsPlace() {
         TasteMatches.add(card(7, ashaPublic, "Asha"))
         val other = Schnorr.publicKey(TasteMail.newKey()).toHex()
-        TasteMatches.received(card(7, other, "Not Asha"))
-        assertEquals("Asha", TasteMatches.friend(7)!!.card!!.name)
-        TasteMatches.received(TasteMatches.currentCard())
-        TasteMatches.received(null)
+        old(card(7, other, "Not Asha"))
+        assertEquals("Asha", TasteMatches.friend(ashaPublic)!!.card!!.name)
+        old(TasteMatches.currentCard())
         assertEquals(1, TasteMatches.friends.value.size)
     }
 

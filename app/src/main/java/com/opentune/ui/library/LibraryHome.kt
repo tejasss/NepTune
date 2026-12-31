@@ -506,6 +506,7 @@ fun LibraryScreen(contentPadding: PaddingValues, actions: SongActions, nav: Libr
             val telegramSongs = com.opentune.data.telegram.Telegram.library.collectAsState().value.tracks.size
             val room by com.opentune.data.together.Together.room.collectAsState()
             val podcastShows by com.opentune.data.podcasts.Podcasts.subscriptions.collectAsState()
+            val circle by com.opentune.data.match.TasteMatches.circle.collectAsState()
             // Live stations are on the Radio tab; with that tab turned off, they're reached from here.
             val radioTab = libraryUi.radioTab
             val likedCovers = remember(liked) { liked.take(3).mapNotNull { it.thumbnailUrl?.takeIf(String::isNotBlank) } }
@@ -514,7 +515,7 @@ fun LibraryScreen(contentPadding: PaddingValues, actions: SongActions, nav: Libr
                 LibraryShortcut(ImageVector.vectorResource(AppIcons.LibraryMusic), "On this phone", localCount?.takeIf { it > 0 }?.let(::songCount) ?: "Local files", nav.local),
                 LibraryShortcut(ImageVector.vectorResource(AppIcons.History), "Replay", "Your top songs", nav.replay),
                 LibraryShortcut(ImageVector.vectorResource(AppIcons.Person), "Your listening", "Habits and picks", nav.profile),
-                LibraryShortcut(ImageVector.vectorResource(AppIcons.People), "Friends", "Taste Match", nav.tasteMatch),
+                LibraryShortcut(ImageVector.vectorResource(AppIcons.People), "Friends", com.opentune.ui.match.friendsLine(circle), nav.tasteMatch),
                 LibraryShortcut(
                     ImageVector.vectorResource(AppIcons.Dns), "Music server",
                     server?.let { it.url.substringAfter("://").trimEnd('/') } ?: "Your own server",
