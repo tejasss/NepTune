@@ -5,9 +5,8 @@ and a screen across the room. It is not the phone app: the phone APK no longer
 shows up in a TV's apps row. Both run on the same shared code (`core/`), so
 YouTube Music, lyrics, the library, history and the player service behave the same.
 
-Install `NepTune-TV-<version>.apk` from the
-[releases](https://github.com/tejasss/NepTune/releases) page, then open
-NepTune from the TV's apps row. The package is `com.opentune.tv`, so it installs
+There is no TV APK in the releases yet: build one with `./gradlew :tv:assembleDebug`,
+install it on the TV, then open NepTune from the TV's apps row. The package is `com.opentune.tv`, so it installs
 beside the phone app on the same device without replacing it.
 
 ## What's in it

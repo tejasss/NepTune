@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>NepTune: a free, open-source music player</title>
-<meta name="description" content="NepTune is a free, ad-free music player for Android, TV and the web, with synced lyrics, offline downloads, live radio, podcasts and listening together.">
+<meta name="description" content="NepTune is a free, ad-free music player for Android and the web, with synced lyrics, offline downloads, live radio, podcasts and listening together.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="NepTune: free, open-source music">
 <meta property="og:description" content="Every song. No ads. No account. Synced lyrics, live radio, podcasts and listening together.">
@@ -44,7 +44,7 @@
   "@id": "https://tejasss.github.io/NepTune/#app",
   "name": "NepTune",
   "url": "https://tejasss.github.io/NepTune/",
-  "description": "A free, ad-free music player for Android phones, Android TV and the browser, with synced lyrics, offline downloads, live radio, podcasts and listening together.",
+  "description": "A free, ad-free music player for Android phones and the browser, with synced lyrics, offline downloads, live radio, podcasts and listening together.",
   "applicationCategory": "MultimediaApplication",
   "operatingSystem": "Android 8.0 or later",
   "isAccessibleForFree": true,
@@ -140,9 +140,7 @@
   <div class="platforms" aria-label="Where NepTune runs">
     <ul class="wrap">
       <li><b>Android</b> phones</li>
-      <li><b>Android TV</b></li>
       <li><b>Web player</b></li>
-      <li><b>iPhone</b> early build</li>
     </ul>
   </div>
 
@@ -253,23 +251,9 @@
       </div>
       <ul class="elsewhere reveal" id="everywhere">
         <li>
-          <h3>Android TV and Google TV</h3>
-          <p>The same APK opens a TV layout for the remote. Sign in by scanning a code with your phone.</p>
-          <div class="btn-row"><a class="btn btn-sm" href="https://github.com/tejasss/NepTune/releases/latest" data-latest-apk>Get the APK for your TV</a></div>
-        </li>
-        <li>
           <h3>In your browser</h3>
           <p>Chrome, Edge, Brave or Firefox, with a small extension that plays the music.</p>
           <div class="btn-row"><a class="btn btn-sm" href="player/"><svg aria-hidden="true"><use href="#i-play"/></svg>Open the web player</a></div>
-        </li>
-        <li>
-          <h3>iPhone and iPad <span class="muted">· early</span></h3>
-          <p>Installs through SideStore or AltStore with your own Apple ID. iOS 16 or newer.</p>
-          <div class="btn-row">
-            <a class="btn btn-sm" href="sidestore://source?url=https://tejasss.github.io/NepTune/ios/source.json">Add to SideStore</a>
-            <a class="btn btn-sm" href="altstore://source?url=https://tejasss.github.io/NepTune/ios/source.json">Add to AltStore</a>
-          </div>
-          <p class="note" id="ios-ver">Source: <code>https://tejasss.github.io/NepTune/ios/source.json</code></p>
         </li>
       </ul>
     </div>
@@ -301,10 +285,10 @@
         <details><summary>Is NepTune free and ad-free?</summary><p>Yes. NepTune is free, open-source software under GPL-3.0, with no ads and no subscription. The source is on <a href="https://github.com/tejasss/NepTune">GitHub</a>.</p></details>
         <details><summary>Do I need an account?</summary><p>No. Search and play straight away. You can sign in to YouTube Music if you want your likes and playlists, and connect Spotify, Last.fm or ListenBrainz if you use them.</p></details>
         <details><summary>Can I listen offline?</summary><p>Yes. Download songs, albums or whole playlists from their menus, and play the music files already on your phone.</p></details>
-        <details><summary>Which Android phones are supported?</summary><p>Android 8.0 or newer. The download button gets the universal APK, which runs on any processor; arm64 builds for newer phones are on <a href="https://github.com/tejasss/NepTune/releases/latest">GitHub</a>.</p></details>
+        <details><summary>Which Android phones are supported?</summary><p>Android 8.0 or newer. The download button gets the universal APK, which runs on any processor.</p></details>
         <details><summary>Is it on the Play Store?</summary><p>No. Official builds come only from NepTune's <a href="https://github.com/tejasss/NepTune/releases">GitHub Releases</a>, each with checksums. Apps such as Obtainium can follow that page and keep it updated.</p></details>
-        <details><summary>Can I use it on a computer or a TV?</summary><p>Yes. On a computer, use the <a href="player/">web player</a> for Chrome, Edge, Brave and Firefox. The Android app switches to a TV layout on Android TV and Google TV.</p></details>
-        <details><summary>What does NepTune collect?</summary><p>Usage counting sends a random installation ID, the app version and daily play totals, never song titles or your name. You can turn it off in Settings › About. The <a href="privacy/">privacy page</a> has the details.</p></details>
+        <details><summary>Can I use it on a computer, a TV or an iPhone?</summary><p>On a computer, yes: use the <a href="player/">web player</a> for Chrome, Edge, Brave and Firefox. There are no TV or iPhone downloads yet. The phone app can cast to TVs and speakers.</p></details>
+        <details><summary>What does NepTune collect?</summary><p>Nothing. It doesn't count installs or plays, and has no analytics. The services you play from or connect still see the requests made to them. The <a href="privacy/">privacy page</a> has the details.</p></details>
       </div>
     </div>
   </section>
@@ -326,7 +310,7 @@
     <div class="footer-grid">
       <div>
         <a class="brand" href="./"><img src="img/opentune-logo.svg" alt="" width="32" height="32">NepTune</a>
-        <p style="margin-top:12px;max-width:34ch">A free, open-source music player for Android, TV and the web.</p>
+        <p style="margin-top:12px;max-width:34ch">A free, open-source music player for Android and the web.</p>
       </div>
       <div><h3>App</h3><ul><li><a href="#features">Features</a></li><li><a href="#download">Download</a></li><li><a href="player/">Web player</a></li><li><a href="#whats-new">What's new</a></li></ul></div>
       <div><h3>Project</h3><ul><li><a href="https://github.com/tejasss/NepTune">Source code</a></li><li><a href="addons/">Audio add-ons</a></li><li><a href="https://github.com/tejasss/NepTune/blob/main/LICENSE">GPL-3.0 licence</a></li><li><a href="privacy/">Privacy</a></li></ul></div>

@@ -5,8 +5,7 @@ How to get NepTune onto each kind of device. Back to the [README](../README.md).
 ## Android phones and tablets
 
 1. Open the [latest release](https://github.com/tejasss/NepTune/releases/latest)
-   and download the APK for your phone. `arm64-v8a` fits almost every phone
-   from the last several years; `universal` runs on anything.
+   and download the `universal` APK, which runs on any phone with Android 8.0 or newer.
 2. Open the file and allow your browser or file manager to install apps
    when Android asks.
 3. That's it. NepTune checks this repository for new releases once a day
@@ -15,6 +14,9 @@ How to get NepTune onto each kind of device. Back to the [README](../README.md).
 Each release lists SHA-256 checksums of its APKs in `SHA256SUMS.txt`.
 
 ## iPhone and iPad
+
+**There is no iPhone build to download yet: the source address and IPA link below start working
+once one is published. Until then, build it from `ios/` (see [building.md](building.md)).**
 
 **Requires iOS/iPadOS 16 or newer. An Android APK cannot be installed on an iPhone.**
 NepTune's native iOS build is an `.ipa`. It is not currently on the App Store or TestFlight.
@@ -81,9 +83,8 @@ lyrics from LRCLIB only.
 ## Android TV
 
 NepTune for TV is a separate app, made for the remote and a screen across
-the room. Install `NepTune-TV-<version>.apk` from the
-[releases](https://github.com/tejasss/NepTune/releases) page; it shows
-up in the TV's row of apps. The phone APK doesn't run as a TV app.
+the room. There is no TV APK in the releases yet, so build it from source with
+`./gradlew :tv:assembleDebug` and install it on the TV; it shows up in the TV's row of apps. The phone APK doesn't run as a TV app.
 
 Typing a password with a remote is no fun, so you sign the TV in from
 your phone instead:
