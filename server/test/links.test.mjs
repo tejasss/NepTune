@@ -2,21 +2,20 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { useDatabase } from '../lib/db.mjs';
-import { statements } from '../lib/migrate.mjs';
-import { POST } from '../api/links.mjs';
-import { DELETE, GET } from '../api/links/[id].mjs';
-import { GET as health } from '../api/health.mjs';
+import { migrate } from '../lib/migrate.mjs';
+import { DELETE, GET, POST } from '../api/index.mjs';
 
 const card = 'Ab_-'.repeat(150);
 const pg = new PGlite();
 const rows = async (t, p = []) => (await pg.query(t, p)).rows;
-const at = (path, init = {}, ip = '203.0.113.7') => new Request(`https://links.test/api/${path}`, { ...init, headers: { 'x-real-ip': ip, ...init.headers } });
+const at = (path, init = {}, ip = '203.0.113.7') => new Request(`https://server.test/v1/${path}`, { ...init, headers: { 'x-real-ip': ip, ...init.headers } });
+const health = () => GET(at('health'));
 const make = (body, ip) => POST(at('links', { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body) }, ip));
 
 beforeEach(async () => {
   process.env.RATE_SECRET = 'test';
   useDatabase(rows);
-  for (const s of await statements()) await pg.query(s);
+  await migrate();
   await pg.query('truncate links, rate');
 });
 
@@ -74,4 +73,12 @@ test('a database that fails says so without saying why', async (t) => {
     assert.ok(r.status >= 500);
     assert.doesNotMatch(await r.text(), /password|neondb/);
   }
+});
+
+test('an unknown path, a wrong method, and tables already made', async () => {
+  assert.equal((await GET(at('nothing'))).status, 404);
+  assert.equal((await GET(new Request('https://server.test/'))).status, 404);
+  const wrong = await GET(at('links'));
+  assert.deepEqual([wrong.status, wrong.headers.get('allow')], [405, 'POST']);
+  assert.deepEqual(await migrate(), [], 'a second run has nothing to do');
 });

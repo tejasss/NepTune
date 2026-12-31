@@ -1,5 +1,5 @@
 {
-  "name": "neptune-links-api",
+  "name": "neptune-server",
   "private": true,
   "type": "module",
   "engines": {
