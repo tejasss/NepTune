@@ -117,11 +117,23 @@ class PlaybackService : MediaLibraryService() {
 
     private val radio = QueueRadio(scope, player = { mediaSession?.player })
 
+    private val recovery = PlaybackRecovery(this, scope, player = { mediaSession?.player as? ExoPlayer }, loudness, host = object : PlaybackRecovery.Host {
+        override fun selectedUri(uri: Uri): Uri = this@PlaybackService.selectedUri(uri)
+        override fun swapping(mediaId: String) { swappingTo = mediaId }
+        override fun updateStats() = updateExternalStats()
+        override val upgrading get() = upgradeJob?.isActive == true
+        override fun upgradeQuietly() = scheduleUpgrade(quiet = true)
+        override fun videoOnAuto(mediaId: String) { autoVideoOnly += mediaId }
+        override fun leaveVideo(mediaId: String): Uri {
+            if (videoModeSongId == mediaId) videoModeSongId = null
+            return audioUriFor(mediaId).also { if (videoAudioStash?.first == mediaId) videoAudioStash = null }
+        }
+        override fun keepThroughOutputFailure(player: ExoPlayer, error: PlaybackException) = this@PlaybackService.keepThroughOutputFailure(player, error)
+        override fun playedWell() { outputTries = "" to 0 }
+    })
+
     private var castMirror: CastMirror? = null
     private val callHold = CallHold()
-    /** The item a failed load was last retried for. See [recover]. */
-    private var retriedMediaId: String? = null
-
     private var soundEffects: SoundEffects? = null
     private val dsp = DspAudioProcessor()
     /** The same effects, for the bridge player that carries a song across a quality swap. */
@@ -1371,7 +1383,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             connectKeeper.localPlaying(isPlaying)
-            mediaSession?.player?.let { watchPlayed(it, isPlaying) }
+            mediaSession?.player?.let { recovery.watchPlayed(it, isPlaying) }
             if (!isPlaying) mediaSession?.player?.let(listening::saveEpisodePosition)
             if (isPlaying && startRequestedAt > 0) {
                 NerdStats.onStartup(SystemClock.elapsedRealtime() - startRequestedAt)
@@ -1387,8 +1399,8 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
-            watchStall(playbackState)
-            watchVideoStall(playbackState)
+            recovery.watchStall(playbackState)
+            recovery.watchVideoStall(playbackState)
             if (playbackState == Player.STATE_READY) {
                 updateExternalStats()
                 healVideoMode()
@@ -1415,7 +1427,7 @@ class PlaybackService : MediaLibraryService() {
                     if (swapRamping || swappingTo == rejectedItem.mediaId || active.currentMediaItem?.localConfiguration?.uri != rejectedUri) return@launch
                     val codec = active.audioFormat?.sampleMimeType ?: return@launch
                     if (active.playbackState != Player.STATE_READY || upgradeFormatReady(true, codec)) return@launch
-                    recover(PlaybackException("Add-on returned a lossy track for a lossless request", null,
+                    recovery.recover(PlaybackException("Add-on returned a lossy track for a lossless request", null,
                         PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED))
                 }
                 return
@@ -1450,7 +1462,7 @@ class PlaybackService : MediaLibraryService() {
             val external = item?.localConfiguration?.uri?.let(::externalStreamKeyOf) != null
             if (external) Log.e(TAG, "External playback failed: ${error.errorCodeName}")
             else Log.e(TAG, "Playback error on ${item?.mediaId}: ${error.errorCodeName}", error)
-            recover(error)
+            recovery.recover(error)
         }
     }
 
@@ -2266,7 +2278,7 @@ class PlaybackService : MediaLibraryService() {
         Log.d(TAG, "Switching $id to ${streamName(id, uri)}${if (player.isPlaying) "" else " (not playing yet, so without the bridge)"}")
         val index = player.currentMediaItemIndex
         val item = player.currentMediaItem?.takeIf { it.mediaId == id } ?: return false
-        item.localConfiguration?.uri?.let(::selectedUri)?.let { beforeSwap = id to it }
+        item.localConfiguration?.uri?.let(::selectedUri)?.let { recovery.leaving(id, it) }
         val next = item.buildUpon().setUri(uri).setMimeType(externalStreamKeyOf(uri)?.let { ExternalStreams.get(id, it)?.mimeType }).build()
         loadFailure = null
         // The spinner holds off while the stream switches (see PlayerConnection.refreshLoading).
@@ -2796,318 +2808,6 @@ class PlaybackService : MediaLibraryService() {
         if (runCatching { manager.registerDefaultNetworkCallback(callback) }.isSuccess) networkCallback = callback
     }
 
-    /**
-     * What to do when the current track fails:
-     *  - the sound output failing, as a call taking it does, isn't the track's
-     *    fault: it's kept where it is (see [keepThroughOutputFailure]);
-     *  - an upgraded stream goes back to the stream the track started on, at
-     *    the same place, rather than costing the track;
-     *  - anything that may pass is retried once;
-     *  - then the track is skipped, but only up to [MAX_FAILED_IN_ROW] tracks
-     *    in a row. Past that, every stream is failing for the same reason
-     *    (network, a YouTube change), and skipping on would only run through
-     *    the queue and autoplay without a sound. Playback stops on the error
-     *    instead, so it's shown, and play tries again.
-     */
-    private var stallJob: Job? = null
-
-    /**
-     * A better stream that stops to buffer mid-song and doesn't come back
-     * within [STALL_FALLBACK_MS] goes back to the stream the song started on,
-     * from where it stopped, the way a failed one does: a hi-res file over a
-     * weak connection shouldn't leave the music standing still.
-     */
-    private fun watchStall(state: Int) {
-        stallJob?.cancel()
-        if (state != Player.STATE_BUFFERING) return
-        val player = mediaSession?.player as? ExoPlayer ?: return
-        val item = player.currentMediaItem ?: return
-        val uri = item.localConfiguration?.uri ?: return
-        if (!isUpgradedUri(uri) && externalStreamKeyOf(uri) == null) return
-        // Only mid-song: the start and a seek buffer by design.
-        if (player.currentPosition < STALL_MIN_POSITION_MS) return
-        val at = player.currentPosition
-        stallJob = scope.launch {
-            delay(STALL_FALLBACK_MS)
-            if (player.playbackState != Player.STATE_BUFFERING || !player.playWhenReady) return@launch
-            if (player.currentMediaItem?.localConfiguration?.uri != uri || kotlin.math.abs(player.currentPosition - at) > 1_000) return@launch
-            Log.w(TAG, "Better stream for ${item.mediaId} stalled for ${STALL_FALLBACK_MS}ms at ${at}ms; back to the one before it")
-            StreamResolver.dropUpgrade(item.mediaId)
-            val stalled = selectedUri(uri)
-            externalStreamKeyOf(stalled)?.let { ExternalStreams.failed(item.mediaId, it) }
-            val index = player.currentMediaItemIndex
-            swappingTo = item.mediaId
-            player.replaceMediaItem(index, item.buildUpon().setUri(fallbackUri(item.mediaId, stalled)).setMimeType(null).build())
-            updateExternalStats()
-            loudness.applyGain()
-            player.seekTo(index, at)
-            player.prepare()
-            PlaybackRequests.report("The better stream kept stopping, so this song went back to the one before it")
-            upgradeAgainSoon(item.mediaId)
-        }
-    }
-
-    private var videoStallJob: Job? = null
-
-    /**
-     * A music video that stops to buffer mid-song and doesn't come back
-     * within [VIDEO_STALL_MS] steps its picture down a rung, from where it
-     * stopped: the resolver forgets the stalled stream and picks a lighter
-     * one (see [StreamResolver.stepDownVideo]), and the item is rebuilt on
-     * it, the way a stalled better stream falls back. At most
-     * [MAX_VIDEO_STEPS] a song — a connection that can't hold the lightest
-     * useful picture won't be fixed by another swap.
-     */
-    private fun watchVideoStall(state: Int) {
-        videoStallJob?.cancel()
-        if (state != Player.STATE_BUFFERING) return
-        val player = mediaSession?.player as? ExoPlayer ?: return
-        val item = player.currentMediaItem ?: return
-        val uri = item.localConfiguration?.uri ?: return
-        // Once prepared, the item reads as its picture side (the merged source's lead).
-        if (!isVideoUri(uri) && !isVideoOnlyUri(uri)) return
-        if (videoStepOf(uri) >= MAX_VIDEO_STEPS) return
-        // A size the listener chose is kept, stalls and all, as YouTube keeps it; Auto is what steps.
-        if (videoHeightOf(uri) > 0) return
-        // Only mid-song: the start and a seek buffer by design.
-        if (player.currentPosition < STALL_MIN_POSITION_MS) return
-        val at = player.currentPosition
-        videoStallJob = scope.launch {
-            delay(VIDEO_STALL_MS)
-            if (player.playbackState != Player.STATE_BUFFERING || !player.playWhenReady) return@launch
-            if (player.currentMediaItem?.localConfiguration?.uri != uri || kotlin.math.abs(player.currentPosition - at) > 1_000) return@launch
-            if (!StreamResolver.stepDownVideo(item.mediaId)) return@launch
-            Log.w(TAG, "Music video for ${item.mediaId} stalled for ${VIDEO_STALL_MS}ms at ${at}ms; stepping its picture down")
-            val index = player.currentMediaItemIndex
-            swappingTo = item.mediaId
-            player.replaceMediaItem(index, item.buildUpon().setUri(videoStreamUri(item.mediaId, videoStepOf(uri) + 1)).build())
-            updateExternalStats()
-            loudness.applyGain()
-            player.seekTo(index, at)
-            player.prepare()
-            PlaybackRequests.report("The video kept stopping, so its quality stepped down to match the connection")
-        }
-    }
-
-    /** The stream the song last switched from, to go back to if the new one fails. */
-    private var beforeSwap: Pair<String, android.net.Uri>? = null
-
-    /**
-     * Where [mediaId] goes when its better stream [failed] or stalled: back to the stream it
-     * played before the switch (a lower FLAC, or JioSaavn), else JioSaavn while it has the
-     * song, and YouTube's own only when there's neither. It went straight to YouTube when
-     * JioSaavn's link was more than a few minutes old.
-     */
-    private fun fallbackUri(mediaId: String, failed: android.net.Uri?): android.net.Uri {
-        beforeSwap?.takeIf { it.first == mediaId }?.second?.takeIf { it != failed }
-            ?.let(::externalStreamKeyOf)?.takeIf { ExternalStreams.get(mediaId, it) != null }
-            ?.let { return externalStreamUri(mediaId, it) }
-        ExternalStreams.saavnFor(mediaId)?.let { return externalStreamUri(mediaId, it.key) }
-        return youtubeFallbackUri(mediaId)
-    }
-
-    /**
-     * After a fallback, the upgrade runs again once the song is sounding: the file that
-     * failed is off the list, so the next verified one is tried, rather than the song
-     * staying on the fallback to its end.
-     */
-    private fun upgradeAgainSoon(mediaId: String) {
-        // A few tries a song: a link that keeps failing on a weak signal otherwise went round
-        // fetch, fall back and fetch again for as long as the song played.
-        val tries = if (againSoon.first == mediaId) againSoon.second + 1 else 1
-        againSoon = mediaId to tries
-        if (tries > AGAIN_SOON_TRIES) { Log.i(TAG, "Not upgrading $mediaId again: it fell back $AGAIN_SOON_TRIES times"); return }
-        scope.launch {
-            delay(FALLBACK_RETRY_MS * (1L shl (tries - 1)))
-            val player = mediaSession?.player ?: return@launch
-            if (player.currentMediaItem?.mediaId == mediaId && upgradeJob?.isActive != true) scheduleUpgrade(quiet = true)
-        }
-    }
-
-    private var againSoon: Pair<String, Int> = "" to 0
-
-    private var offlineRecovery: Job? = null
-
-    /** The song whose stream last lost its connection, and how many times in a row. */
-    private var networkTries: Pair<String, Int> = "" to 0
-
-    private fun recover(error: PlaybackException) {
-        val player = mediaSession?.player as? ExoPlayer ?: return
-        val item = player.currentMediaItem ?: return
-        if (keepThroughOutputFailure(player, error)) return
-        val mediaId = item.mediaId
-        val uri = item.localConfiguration?.uri?.let(::selectedUri)
-        if (uri?.scheme == "file" && error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND &&
-            com.opentune.data.isYouTubeId(mediaId) && com.opentune.data.download.Downloads.entryNow(mediaId) == null) {
-            // The user removed an offline copy after it was queued. Stream it
-            // without recreating the download they deliberately removed.
-            val index = player.currentMediaItemIndex
-            val position = player.currentPosition
-            player.replaceMediaItem(index, item.buildUpon().setUri(streamUri(mediaId, upgraded = false)).setMimeType(null).build())
-            player.seekTo(index, position)
-            player.prepare()
-            return
-        }
-        if (uri?.scheme == "file" &&
-            error.errorCode in setOf(PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED, PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED) &&
-            com.opentune.data.download.Downloads.entryNow(mediaId)?.path == uri.path) {
-            // Old versions could mark a bad ranged response as complete. Repair it
-            // and let playback use the network instead of retrying the same file.
-            com.opentune.data.download.Downloads.markBroken(mediaId)
-            com.opentune.data.download.Downloads.enqueue(this, item.toSong())
-            val index = player.currentMediaItemIndex
-            val position = player.currentPosition
-            player.replaceMediaItem(index, item.buildUpon().setUri(streamUri(mediaId, upgraded = false)).setMimeType(null).build())
-            player.seekTo(index, position)
-            player.prepare()
-            return
-        }
-        // A downloaded song that couldn't stream (no internet, or the connection dropped)
-        // plays on from its file.
-        val file = if (uri?.scheme != "file") com.opentune.data.download.Downloads.fileFor(mediaId) else null
-        if (file != null && (error.errorCode in IO_ERRORS || !AppSettings.isOnline())) {
-            Log.w(TAG, "Stream for $mediaId failed (${error.errorCodeName}); playing its download")
-            val index = player.currentMediaItemIndex
-            val position = player.currentPosition
-            player.replaceMediaItem(index, item.buildUpon().setUri(android.net.Uri.fromFile(file)).setMimeType(null).build())
-            updateExternalStats()
-            loudness.applyGain()
-            player.seekTo(index, position)
-            player.prepare()
-            return
-        }
-        // Loss of connectivity is not evidence that this recording or source is bad: a
-        // lossless stream that lost its connection is not marked failed or swapped for a
-        // lesser one. Keep the queue, source and position; resume only if the listener still
-        // wants play. The error can come before Android notices the network is gone, so one
-        // that reads as a dropped connection counts too, for a few tries on the same song.
-        val dropped = NetworkFailure.of(error) && networkTries.let { (id, n) -> id != mediaId || n < MAX_NETWORK_TRIES }
-        if (error.errorCode in IO_ERRORS && (!AppSettings.isOnline() || dropped)) {
-            networkTries = mediaId to (if (networkTries.first == mediaId) networkTries.second + 1 else 1)
-            offlineRecovery?.cancel()
-            offlineRecovery = scope.launch {
-                while (player.currentMediaItem?.mediaId == mediaId && player.playWhenReady) {
-                    delay(2_000)
-                    if (AppSettings.isOnline()) {
-                        if (player.currentMediaItem?.mediaId == mediaId && player.playWhenReady && player.playerError != null) player.prepare()
-                        break
-                    }
-                }
-            }
-            return
-        }
-        val raw = item.localConfiguration?.uri
-        val chosenHeight = raw?.let(::videoHeightOf) ?: 0
-        if (raw != null && chosenHeight > 0 && (isVideoUri(raw) || isVideoOnlyUri(raw))) {
-            // A size the listener chose wouldn't play (this phone couldn't decode it after all,
-            // or its link was refused): the video goes on at Auto, where it stands, and stays on
-            // Auto for the session. If Auto fails too, the branch below takes it back to the song.
-            Log.w(TAG, "Music video for $mediaId failed at ${chosenHeight}p (${error.errorCodeName}); trying Auto")
-            autoVideoOnly += mediaId
-            StreamResolver.forgetVideo(mediaId)
-            val cache = AudioCache.get(this)
-            scope.launch(Dispatchers.IO) { runCatching { cacheKeyOf(videoOnlyUri(mediaId, height = chosenHeight))?.let(cache::removeResource) } }
-            val index = player.currentMediaItemIndex
-            val position = player.currentPosition
-            swappingTo = mediaId
-            player.replaceMediaItem(index, item.buildUpon().setUri(videoStreamUri(mediaId)).setMimeType(null).build())
-            player.seekTo(index, position)
-            player.prepare()
-            PlaybackRequests.report(com.opentune.i18n.Tr.f("The video couldn't play at {0}, so it's back on Auto", "${chosenHeight}p"))
-            return
-        }
-        if (raw != null && (isVideoUri(raw) || isVideoOnlyUri(raw))) {
-            // The music video wouldn't play (no stream unlocked, the link was refused, or
-            // this phone can't decode it). The song itself is fine: back to its audio at the
-            // same place, out of video mode, rather than the retry and skip below, which
-            // took the listener to the next song for tapping Video. The held picture is
-            // forgotten, so the next tap resolves afresh.
-            Log.w(TAG, "Music video for $mediaId failed (${error.errorCodeName}); back to the song")
-            StreamResolver.forgetVideo(mediaId)
-            // The video's cache key doesn't say which format filled it: a half-cached
-            // picture from one format, finished from another, never parses. Cleared, so
-            // the next try starts clean.
-            val cache = AudioCache.get(this)
-            scope.launch(Dispatchers.IO) {
-                (0..MAX_VIDEO_STEPS).forEach { step ->
-                    runCatching { cacheKeyOf(videoOnlyUri(mediaId, step))?.let(cache::removeResource) }
-                }
-            }
-            if (videoModeSongId == mediaId) videoModeSongId = null
-            val back = audioUriFor(mediaId)
-            if (videoAudioStash?.first == mediaId) videoAudioStash = null
-            val index = player.currentMediaItemIndex
-            val position = player.currentPosition
-            swappingTo = mediaId
-            player.replaceMediaItem(index, item.buildUpon().setUri(back).setMimeType(null).build())
-            updateExternalStats()
-            loudness.applyGain()
-            player.seekTo(index, position)
-            player.prepare()
-            return
-        }
-        if (uri != null && (isUpgradedUri(uri) || externalStreamKeyOf(uri) != null)) {
-            Log.w(TAG, "Upgraded stream for $mediaId failed (${error.errorCodeName}); back to the one before it")
-            StreamResolver.dropUpgrade(mediaId)
-            externalStreamKeyOf(uri)?.let { ExternalStreams.failed(mediaId, it) }
-            val index = player.currentMediaItemIndex
-            val position = player.currentPosition
-            swappingTo = mediaId
-            player.replaceMediaItem(index, item.buildUpon().setUri(fallbackUri(mediaId, uri)).setMimeType(null).build())
-            updateExternalStats()
-            loudness.applyGain()
-            player.seekTo(index, position)
-            player.prepare()
-            upgradeAgainSoon(mediaId)
-            return
-        }
-        val permanent = generateSequence<Throwable>(error) { it.cause }
-            .any { it is StreamResolver.PermanentlyUnplayableException }
-
-        if (!permanent && retriedMediaId != mediaId) {
-            Log.w(TAG, "Retrying $mediaId after ${error.errorCodeName}")
-            retriedMediaId = mediaId
-            player.prepare()
-            return
-        }
-        failedInRow++
-        if (failedInRow >= MAX_FAILED_IN_ROW) {
-            Log.w(TAG, "$failedInRow tracks in a row failed (last: $mediaId, ${error.errorCodeName}); stopping")
-            failedInRow = 0
-            return
-        }
-        if (player.hasNextMediaItem()) {
-            Log.w(TAG, "Skipping $mediaId after ${error.errorCodeName}")
-            player.seekToNextMediaItem()
-            player.prepare()
-        }
-    }
-
-    /** Tracks in a row that failed and were skipped; see [recover]. */
-    private var failedInRow = 0
-    private var playedCheck: Job? = null
-
-    /**
-     * A track counts as working once it has really played for a while, not
-     * when it first reports ready: a stream refused a few seconds in is
-     * ready first and fails after. Until then its retry stays spent and
-     * the failures in a row stand.
-     */
-    private fun watchPlayed(player: Player, playing: Boolean) {
-        playedCheck?.cancel()
-        if (!playing) return
-        val id = player.currentMediaItem?.mediaId ?: return
-        playedCheck = scope.launch {
-            delay(PLAYED_OK_MS)
-            if (player.isPlaying && player.currentMediaItem?.mediaId == id) {
-                failedInRow = 0
-                retriedMediaId = null
-                networkTries = "" to 0
-                outputTries = "" to 0
-            }
-        }
-    }
-
     private companion object {
         const val TAG = "PlaybackService"
         const val QUEUE_SAVE_MS = 5_000L
@@ -3132,10 +2832,6 @@ class PlaybackService : MediaLibraryService() {
         const val GUARD_SETTLE_MS = 8_000L
         const val GUARD_GAP_MS = 12_000L
         const val GUARD_TRIES = 4
-        /** After a fallback, how long the song sounds before the upgrade runs again. */
-        const val FALLBACK_RETRY_MS = 3_000L
-        /** Fallbacks a song may have before it stays on the stream that works. */
-        const val AGAIN_SOON_TRIES = 3
         /** Paused this long, the player is stopped until Play (see [releaseWhenIdle]). */
         const val IDLE_RELEASE_MS = 10 * 60_000L
         /** How often the phone is looked at for a call while music plays. */
@@ -3153,10 +2849,6 @@ class PlaybackService : MediaLibraryService() {
         const val SEGMENT_END_SLACK_MS = 500L
         /** The most songs a widget's start command plays. */
         private const val MAX_SENT_SONGS = 300
-        /** Failed tracks in a row before playback stops on the error. */
-        const val MAX_FAILED_IN_ROW = 3
-        /** Playing this long means the track's stream really works. */
-        const val PLAYED_OK_MS = 10_000L
         const val UPGRADE_MIN_REMAINING_MS = 20_000L
         /** Most songs a listener can have put back on their original stream at once (see revertHold). */
         const val REVERT_HOLD_MAX = 256
@@ -3173,10 +2865,6 @@ class PlaybackService : MediaLibraryService() {
         /** It starts loading a little ahead, for the time the loading itself takes. */
         const val AUDITION_LEAD_MS = 1_500L
         const val AUDITION_TIMEOUT_MS = 12_000L
-        /** Network and input errors (Media3's 2000s): what a lost connection fails with. */
-        val IO_ERRORS = 2000..2999
-        /** Errors in a row on one song that read as a dropped connection, while Android says it's online, before they count as the source failing. */
-        const val MAX_NETWORK_TRIES = 3
         /** Tries at switching to the verified files, this far apart, before giving up for the song. */
         const val SWAP_ROUNDS = 4
         const val SWAP_ROUND_GAP_MS = 3_000L
@@ -3194,13 +2882,6 @@ class PlaybackService : MediaLibraryService() {
         const val BRIDGE_CATCH_UP_MS = 8_000L
         const val SWAP_DIP_MS = 120L
         const val SWAP_RISE_MS = 260L
-        /** Stuck buffering this long mid-song, a better stream gives way to the regular one. */
-        const val STALL_FALLBACK_MS = 6_000L
-        const val STALL_MIN_POSITION_MS = 3_000L
-        /** Stuck buffering this long mid-song, a music video's picture steps down a rung. */
-        const val VIDEO_STALL_MS = 6_000L
-        /** How many times one song's picture may step down after stalls. */
-        const val MAX_VIDEO_STEPS = 2
         const val FAR_BUFFER_MS = 15 * 60 * 1000
         const val FAR_BUFFER_BYTES = 48 * 1024 * 1024
         /** How far ahead a stream that a FLAC may replace is fetched; past the 30 s the player wants at least. */
