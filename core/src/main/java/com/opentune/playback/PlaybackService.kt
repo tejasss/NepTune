@@ -11,9 +11,6 @@ import kotlinx.coroutines.ensureActive
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.media.AudioDeviceCallback
-import android.media.AudioDeviceInfo
-import android.media.AudioManager
 import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
 import android.os.SystemClock
@@ -62,17 +59,13 @@ import com.opentune.data.model.QueueTier
 import com.opentune.data.model.Song
 import com.opentune.data.reco.Recommendations
 import com.opentune.data.settings.AppSettings
-import com.opentune.data.settings.bitPerfectMode
 import com.opentune.playback.dsp.DspAudioProcessor
 import com.opentune.playback.dsp.DspParams
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.media3.common.Tracks
-import android.content.IntentFilter
-import android.content.BroadcastReceiver
 import android.media.audiofx.AudioEffect
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
@@ -123,6 +116,8 @@ class PlaybackService : MediaLibraryService() {
         stillChoosing = { uri -> startupToken(uri)?.let { startupSelections[it]?.selected == null } == true },
     )
 
+    private val outputs = OutputDevices(this, scope, player = { mediaSession?.player }, loudness, recheck = ::recheckExternal)
+
     private var castMirror: CastMirror? = null
     private val callHold = CallHold()
     private var radioJob: Job? = null
@@ -145,7 +140,6 @@ class PlaybackService : MediaLibraryService() {
     private val bridgeDsp = DspAudioProcessor()
     /** And for the crossfade's tail, which plays out the old song while the next one comes in. */
     private val tailDsp = DspAudioProcessor()
-    private var audioManager: AudioManager? = null
     private val startupSelections = ConcurrentHashMap<String, StartupSelection>()
 
     private var discordJob: Job? = null
@@ -478,7 +472,7 @@ class PlaybackService : MediaLibraryService() {
                 // Not while the song is stretched in time: Media3 changes speed and pitch and skips
                 // silence only on 16-bit output, and on float it quietly plays at normal speed. The effects still run on float before that.
                 floatWanted = { source ->
-                    allowFloat && !stretching() && (
+                    allowFloat && !outputs.stretching() && (
                             AppSettings.playback.value.floatOutput ||
                                     ((BitPerfectUsb.wanted || com.opentune.playback.nativeout.NativeOutputProvider.mode.let {
                                         it == com.opentune.data.settings.BitPerfectOutput.USB_DIRECT || it == com.opentune.data.settings.BitPerfectOutput.BUILT_IN ||
@@ -557,10 +551,10 @@ class PlaybackService : MediaLibraryService() {
         soundEffects = effects
         scope.launch { AppSettings.sound.collect(effects::apply) }
         scope.launch {
-            combine(AppSettings.equalizer, AppSettings.sound, AppSettings.playback, BitPerfectUsb.status, volumeTick) { eq, sound, pb, bp, _ ->
+            combine(AppSettings.equalizer, AppSettings.sound, AppSettings.playback, BitPerfectUsb.status, outputs.volumeTick) { eq, sound, pb, bp, _ ->
                 // Bit-perfect means nothing but the volume touches the samples.
                 if (bp is BitPerfectUsb.Status.Active) {
-                    DspParams(outputGainDb = audioManager?.let(BitPerfectUsb::softwareGainDb) ?: 0f)
+                    DspParams(outputGainDb = outputs.audioManager?.let(BitPerfectUsb::softwareGainDb) ?: 0f)
                 } else {
                     // Saving an output's settings (OutputEqualizer) doesn't change the sound.
                     DspParams(eq.forSound(), sound.bassBoost, pb.spatialAudio, pb.clarity, eightDPeriod = sound.eightD.periodSeconds, spacePeriod = sound.space.periodSeconds)
@@ -845,25 +839,7 @@ class PlaybackService : MediaLibraryService() {
             }
         }
 
-        audioManager = getSystemService(AudioManager::class.java)?.also { am ->
-            BitPerfectUsb.init(am)
-            com.opentune.playback.nativeout.UsbDirect.init(this)
-            am.registerAudioDeviceCallback(deviceCallback, null)
-            am.registerAudioPlaybackCallback(otherAudioCallback, null)
-        }
-        scope.launch {
-            AppSettings.playback.map { it.preferUsbDac }.distinctUntilChanged().collect { applyPreferredDevice() }
-        }
-        scope.launch {
-            AppSettings.playback.map { Triple(it.bitPerfectUsb, it.bitPerfectOutput, it.floatOutput) }.distinctUntilChanged().collect { applyBitPerfect(reopen = true) }
-        }
-        scope.launch {
-            // Speed or pitch moved off normal (or back), skip silence turned on or off: the output is
-            // set up again, so the song changes over at once rather than at the next.
-            combine(AppSettings.sound, AppSettings.playback, com.opentune.playback.pace.PaceMode.on) { _, _, _ -> stretching() }
-                .distinctUntilChanged().drop(1).collect { rebuildOutput() }
-        }
-        registerReceiver(volumeReceiver, IntentFilter("android.media.VOLUME_CHANGED_ACTION"), VOLUME_RECEIVER_FLAGS)
+        outputs.start()
 
         val sessionActivity = PendingIntent.getActivity(
             this,
@@ -942,7 +918,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /** On a call that has this phone's sound. While casting, the sound is on another device: left as it was. */
-    private fun callHere(): Boolean = inCall() && castMirror?.active != true
+    private fun callHere(): Boolean = outputs.inCall() && castMirror?.active != true
 
     /** The song whose sound output last failed, and how many times it has been tried again. */
     private var outputTries: Pair<String, Int> = "" to 0
@@ -989,7 +965,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /** Ringing, or on a phone or internet call. */
-    private fun inCall(): Boolean = (audioManager?.mode ?: AudioManager.MODE_NORMAL) != AudioManager.MODE_NORMAL
+
 
     /**
      * Paused for a while, the player is stopped: it stops buffering ahead, lets go of its
@@ -1416,10 +1392,7 @@ class PlaybackService : MediaLibraryService() {
         // The listen just finished, and anything else not yet saved, before the process goes.
         com.opentune.data.Core.flush()
         loudness.release()
-        audioManager?.unregisterAudioDeviceCallback(deviceCallback)
-        audioManager?.unregisterAudioPlaybackCallback(otherAudioCallback)
-        resumeCheck?.cancel()
-        runCatching { unregisterReceiver(volumeReceiver) }
+        outputs.stop()
         networkCallback?.let { cb -> runCatching { getSystemService(android.net.ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) } }
         networkCallback = null
         BitPerfectUsb.setWanted(false)
@@ -1687,9 +1660,7 @@ class PlaybackService : MediaLibraryService() {
 
     private val playerListener = object : Player.Listener {
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-            // Another app took the sound for good (a Reel, a Short): remembered, to play on when it's done.
-            // Any other change (a pause or play by hand, the song's end) forgets it.
-            pausedForOthersAt = if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) SystemClock.elapsedRealtime() else 0L
+            outputs.playChanged(playWhenReady, reason)
             // Headphones came out during a call: no playing on out loud after it.
             if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY) callHold.release()
         }
@@ -3179,171 +3150,6 @@ class PlaybackService : MediaLibraryService() {
 
     // ---- Output device ---------------------------------------------------------
 
-    private val deviceCallback = object : AudioDeviceCallback() {
-        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
-            applyPreferredDevice()
-            // A DAC plugged in mid-song: the song moves onto it exclusively at once.
-            if (devicesListed && BitPerfectUsb.wanted && addedDevices.orEmpty().any { it.type in USB_OUTPUTS }) {
-                (mediaSession?.player as? ExoPlayer)?.let(::reopenOutput)
-            }
-            // The callback reports every device already there as it's
-            // registered; only one that turns up afterwards is a connection.
-            if (!devicesListed) {
-                devicesListed = true
-                return
-            }
-            outputsChanged(addedDevices)
-            if (addedDevices.orEmpty().any { it.isSink && it.type in LISTENING_DEVICES }) resumeOnConnect()
-        }
-
-        override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
-            applyPreferredDevice()
-            if (removedDevices.orEmpty().any { it.type in USB_OUTPUTS }) BitPerfectUsb.devicesChanged()
-            outputsChanged(removedDevices)
-        }
-    }
-    private var devicesListed = false
-
-    /**
-     * Headphones or a Bluetooth device came on: play the paused queue, if
-     * the setting is on and there's something to play. Audio routes to the
-     * new device the moment it appears, so this doesn't start on the speaker.
-     */
-    private fun resumeOnConnect() {
-        val player = mediaSession?.player ?: return
-        if (!AppSettings.playback.value.resumeOnConnect || player.mediaItemCount == 0 || player.playWhenReady) return
-        // A headset can come on as a call starts; the music waits.
-        if (inCall()) return
-        Log.i(TAG, "Output device connected; resuming")
-        if (player.playbackState == Player.STATE_IDLE) player.prepare()
-        player.play()
-    }
-
-    // ---- Playing again after other apps ----------------------------------------
-
-    /** When another app's audio paused playback for good (elapsed realtime), or 0 (see [ResumeAfterOthers]). */
-    private var pausedForOthersAt = 0L
-    private var resumeCheck: Job? = null
-
-    /** Told whenever any app's players start, pause or stop; each change starts the quiet period afresh. */
-    private val otherAudioCallback = object : AudioManager.AudioPlaybackCallback() {
-        override fun onPlaybackConfigChanged(configs: MutableList<android.media.AudioPlaybackConfiguration>?) {
-            if (pausedForOthersAt == 0L) return
-            resumeCheck?.cancel()
-            resumeCheck = scope.launch {
-                delay(ResumeAfterOthers.QUIET_MS)
-                resumeAfterOthers()
-            }
-        }
-    }
-
-    private fun resumeAfterOthers() {
-        val player = mediaSession?.player ?: return
-        val am = audioManager ?: return
-        val decision = ResumeAfterOthers.decide(
-            enabled = AppSettings.playback.value.resumeAfterOtherApps,
-            pausedAt = pausedForOthersAt,
-            now = SystemClock.elapsedRealtime(),
-            playing = player.playWhenReady,
-            // Paused, this app plays nothing itself: any music playing is another app's.
-            otherAudioPlaying = am.isMusicActive,
-            inCall = inCall(),
-        )
-        when (decision) {
-            ResumeAfterOthers.Decision.WAIT -> Unit
-            ResumeAfterOthers.Decision.FORGET -> pausedForOthersAt = 0L
-            ResumeAfterOthers.Decision.RESUME -> {
-                pausedForOthersAt = 0L
-                if (player.mediaItemCount == 0) return
-                Log.i(TAG, "The other app's sound stopped; resuming")
-                if (player.playbackState == Player.STATE_IDLE) player.prepare()
-                player.play()
-            }
-        }
-    }
-
-    /** Bumped when the volume keys move, so the bit-perfect software volume follows. */
-    private val volumeTick = MutableStateFlow(0)
-
-    /** Set while paused by "Pause at zero volume", so raising it again resumes. */
-    private var pausedAtZero = false
-
-    private val volumeReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            volumeTick.value++
-            if (intent?.getIntExtra(EXTRA_VOLUME_STREAM, AudioManager.STREAM_MUSIC) == AudioManager.STREAM_MUSIC) onMusicVolume()
-        }
-    }
-
-    private fun onMusicVolume() {
-        val player = mediaSession?.player ?: return
-        val volume = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: return
-        if (!AppSettings.playback.value.pauseAtZeroVolume) {
-            pausedAtZero = false
-            return
-        }
-        if (volume == 0 && player.playWhenReady) {
-            pausedAtZero = true
-            player.pause()
-        } else if (volume > 0 && pausedAtZero) {
-            pausedAtZero = false
-            player.play()
-        }
-    }
-
-    private var exclusiveWas: com.opentune.data.settings.BitPerfectOutput? = null
-
-    /**
-     * Turns exclusive USB output on or off. With [reopen], a song already
-     * playing has its output opened again where it is (a seek in place does
-     * it), so the change is heard now and not from the next song.
-     */
-    private fun applyBitPerfect(reopen: Boolean = false) {
-        val pb = AppSettings.playback.value
-        val mode = pb.bitPerfectMode
-        com.opentune.playback.nativeout.NativeOutputProvider.mode = mode
-        // The jack goes the same way as a USB DAC where Android 14 offers its bit-perfect mixer for it.
-        BitPerfectUsb.setJack(mode == com.opentune.data.settings.BitPerfectOutput.HEADPHONE_JACK)
-        BitPerfectUsb.setWanted(mode == com.opentune.data.settings.BitPerfectOutput.USB_ANDROID || mode == com.opentune.data.settings.BitPerfectOutput.HEADPHONE_JACK)
-        com.opentune.playback.nativeout.UsbDirect.setWanted(mode == com.opentune.data.settings.BitPerfectOutput.USB_DIRECT)
-        loudness.applyGain()
-        val player = mediaSession?.player as? ExoPlayer ?: return
-        loudness.openEffectSession(player.audioSessionId)
-        val changed = exclusiveWas != null && exclusiveWas != mode
-        exclusiveWas = mode
-        if (reopen && (changed || mode != com.opentune.data.settings.BitPerfectOutput.OFF)) reopenOutput(player)
-    }
-
-    private fun stretching(): Boolean = isStretched(AppSettings.sound.value, AppSettings.playback.value.skipSilence) ||
-        // For as long as it's on, so the output isn't set up again with every song that needs no bending.
-        com.opentune.playback.pace.PaceMode.on.value
-
-    /**
-     * The player's output set up afresh at the same place, for a change in
-     * whether the song is stretched: a seek keeps the output as it is, so the
-     * player is stopped and prepared again. Only when float could be in use.
-     */
-    private fun rebuildOutput() {
-        val player = mediaSession?.player as? ExoPlayer ?: return
-        val pb = AppSettings.playback.value
-        if (!pb.floatOutput && !pb.bitPerfectUsb && pb.bitPerfectOutput == com.opentune.data.settings.BitPerfectOutput.OFF) return
-        if (player.currentMediaItem == null) return
-        if (player.playbackState != Player.STATE_READY && player.playbackState != Player.STATE_BUFFERING) return
-        val at = player.currentPosition
-        player.stop()
-        player.prepare()
-        player.seekTo(at)
-    }
-
-    /** The song's output closed and opened again at the same place, so it opens on the current route. */
-    private fun reopenOutput(player: ExoPlayer) {
-        if (player.playbackState != Player.STATE_READY && player.playbackState != Player.STATE_BUFFERING) return
-        if (player.currentMediaItem == null) return
-        player.seekTo(player.currentPosition)
-    }
-
-    private fun onPhoneSpeaker(): Boolean = AppSettings.onPhoneSpeaker()
-
     /**
      * What plays is checked against the settings and the output again: an external stream
      * no longer allowed goes back to YouTube's, and one newly allowed is looked for.
@@ -3358,27 +3164,6 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         scheduleUpgrade()
-    }
-
-    /** Headphones on or off with Not on the phone's speaker set: lossless follows the output. */
-    private fun outputsChanged(devices: Array<out AudioDeviceInfo>?) {
-        if (!AppSettings.playback.value.losslessOffSpeaker || devices.orEmpty().none { it.isSink && it.type in EXTERNAL_OUTPUTS }) return
-        val player = mediaSession?.player as? ExoPlayer ?: return
-        scope.launch { recheckExternal(player) }
-    }
-
-    /** Route to a USB DAC when one is plugged in and the setting asks for it. */
-    private fun applyPreferredDevice() {
-        applyBitPerfect()
-        val player = mediaSession?.player as? ExoPlayer ?: return
-        val usb = if (AppSettings.playback.value.preferUsbDac) {
-            audioManager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)?.firstOrNull {
-                it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET
-            }
-        } else {
-            null
-        }
-        player.setPreferredAudioDevice(usb)
     }
 
     // ---- Autoplay ----------------------------------------------------------------
@@ -3885,11 +3670,6 @@ class PlaybackService : MediaLibraryService() {
         /** How long another device's session waits for this phone's player to start after a hand-over. */
         const val HAND_OVER_WAIT_MS = 4_000L
 
-        /**
-         * The volume broadcast comes from the system, so the receiver is
-         * exported; a spoofed one only makes the gain re-read the real volume.
-         */
-        val VOLUME_RECEIVER_FLAGS = if (android.os.Build.VERSION.SDK_INT >= 33) Context.RECEIVER_EXPORTED else 0
         const val QUEUE_SAVE_MS = 5_000L
         /** A swap waits for the song to have played this much, with [UPGRADE_BUFFERED_MS] ahead of it... */
         const val UPGRADE_SETTLE_MS = 300L
@@ -3936,16 +3716,6 @@ class PlaybackService : MediaLibraryService() {
         const val SEGMENT_POLL_MS = 250L
         const val SEGMENT_IDLE_POLL_MS = 1_000L
         const val SEGMENT_END_SLACK_MS = 500L
-        /** The stream a VOLUME_CHANGED_ACTION is about (a hidden AudioManager extra). */
-        const val EXTRA_VOLUME_STREAM = "android.media.EXTRA_VOLUME_STREAM_TYPE"
-        /**
-         * Outputs a person listens on privately, as opposed to the phone's
-         * speaker. The BLE types are plain ints that older Android never reports.
-         */
-        val LISTENING_DEVICES get() = AudioOutputs.LISTENING
-        /** A USB DAC or headset, the outputs exclusive mode takes. */
-        val USB_OUTPUTS = setOf(AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET)
-        val EXTERNAL_OUTPUTS get() = AudioOutputs.EXTERNAL
         const val ACTION_LIKE = "com.opentune.LIKE"
         /** The most songs a widget's start command plays. */
         private const val MAX_SENT_SONGS = 300
