@@ -10,6 +10,10 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
 
 ## [Unreleased]
 
+- Friend links are short now. Send link makes one that fits on a line or two and works for about a month.
+  Your card is encrypted on your phone first, and the key is only in the link, so NepTune's server can't
+  read it. Without a connection you get the long link, as before.
+
 ## [1.13.2] - 2026-12-31
 
 - Friends is simpler: two lists instead of three. Friends are people you've both shared cards with, and

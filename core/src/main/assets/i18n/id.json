@@ -4489,7 +4489,7 @@
 "{0} sees this match too. They get your top artists, genres and songs.": "{0} juga melihat kecocokan ini. Dia mendapat artis, genre, dan lagu teratas Anda.",
 "{0} sees this match too. They get your name, “{1}”, and your top artists, genres and songs.": "{0} juga melihat kecocokan ini. Dia mendapat nama Anda, “{1}”, serta artis, genre, dan lagu teratas Anda.",
 "My code": "Kode saya",
-"Your code holds your name and your top artists, genres and songs, and nothing else about your listening. It goes only to whoever you show or send it to. When you add someone, they're sent your name so they can add you back, and nothing of your taste unless you share it.": "Kode Anda berisi nama Anda serta artis, genre, dan lagu teratas Anda, dan tidak ada hal lain tentang yang Anda dengarkan. Kode ini hanya sampai ke orang yang Anda tunjukkan atau kirimi. Saat Anda menambahkan seseorang, nama Anda dikirim agar dia bisa menambahkan Anda balik, dan selera Anda tidak dikirim kecuali Anda membagikannya.",
+"Your code holds your name and your top artists, genres and songs, and nothing else about your listening. It goes only to whoever you show or send it to, and a link you send works for about a month. When you add someone, they're sent your name so they can add you back, and nothing of your taste unless you share it.": "Kode Anda berisi nama Anda serta artis, genre, dan lagu teratas Anda, dan tidak ada hal lain tentang yang Anda dengarkan. Kode ini hanya sampai ke orang yang Anda tunjukkan atau kirimi. Tautan yang Anda kirim berlaku sekitar satu bulan. Saat Anda menambahkan seseorang, nama Anda dikirim agar dia bisa menambahkan Anda balik, dan selera Anda tidak dikirim kecuali Anda membagikannya.",
 "Scan a friend's code": "Pindai kode teman",
 "Find by name": "Cari menurut nama",
 "Nobody here by that name": "Tidak ada yang bernama itu di sini",
@@ -4519,5 +4519,9 @@
 "{0} friends": "{0} teman",
 "Pending": "Tertunda",
 "You added them": "Anda menambahkannya",
-"People who add you, and people you've added who don't have your card yet, wait here until you're friends.": "Orang yang menambahkan Anda, dan orang yang Anda tambahkan tetapi belum punya kartu Anda, menunggu di sini sampai kalian berteman."
+"People who add you, and people you've added who don't have your card yet, wait here until you're friends.": "Orang yang menambahkan Anda, dan orang yang Anda tambahkan tetapi belum punya kartu Anda, menunggu di sini sampai kalian berteman.",
+"Opening your friend's link…": "Membuka tautan teman Anda…",
+"Making your link…": "Membuat tautan Anda…",
+"This link has run out. Ask your friend to send a new one.": "Tautan ini sudah kedaluwarsa. Minta teman Anda mengirim yang baru.",
+"That link couldn't be opened. Check your connection and try again.": "Tautan itu tidak bisa dibuka. Periksa koneksi Anda dan coba lagi."
 }

@@ -4489,7 +4489,7 @@
 "{0} sees this match too. They get your top artists, genres and songs.": "سيرى {0} هذا التوافق أيضًا، وسيحصل على أبرز فنانيك وأنواعك وأغانيك.",
 "{0} sees this match too. They get your name, “{1}”, and your top artists, genres and songs.": "سيرى {0} هذا التوافق أيضًا، وسيحصل على اسمك “{1}” وأبرز فنانيك وأنواعك وأغانيك.",
 "My code": "رمزي",
-"Your code holds your name and your top artists, genres and songs, and nothing else about your listening. It goes only to whoever you show or send it to. When you add someone, they're sent your name so they can add you back, and nothing of your taste unless you share it.": "يحتوي رمزك على اسمك وأبرز فنانيك وأنواعك وأغانيك، ولا شيء آخر عن استماعك. يصل فقط إلى من تعرضه عليه أو ترسله إليه. عندما تضيف شخصًا، يُرسل إليه اسمك ليتمكن من إضافتك أيضًا، ولا يُرسل شيء عن ذوقك ما لم تشاركه.",
+"Your code holds your name and your top artists, genres and songs, and nothing else about your listening. It goes only to whoever you show or send it to, and a link you send works for about a month. When you add someone, they're sent your name so they can add you back, and nothing of your taste unless you share it.": "يحتوي رمزك على اسمك وأبرز فنانيك وأنواعك وأغانيك، ولا شيء آخر عن استماعك. يصل فقط إلى من تعرضه عليه أو ترسله إليه. الرابط الذي ترسله يعمل لمدة شهر تقريبًا. عندما تضيف شخصًا، يُرسل إليه اسمك ليتمكن من إضافتك أيضًا، ولا يُرسل شيء عن ذوقك ما لم تشاركه.",
 "Scan a friend's code": "مسح رمز صديق",
 "Find by name": "البحث بالاسم",
 "Nobody here by that name": "لا أحد هنا بهذا الاسم",
@@ -4519,5 +4519,9 @@
 "{0} friends": "الأصدقاء: {0}",
 "Pending": "قيد الانتظار",
 "You added them": "أنت أضفته",
-"People who add you, and people you've added who don't have your card yet, wait here until you're friends.": "من يضيفك، ومن أضفتهم وليست لديهم بطاقتك بعد، ينتظرون هنا حتى تصبحوا أصدقاء."
+"People who add you, and people you've added who don't have your card yet, wait here until you're friends.": "من يضيفك، ومن أضفتهم وليست لديهم بطاقتك بعد، ينتظرون هنا حتى تصبحوا أصدقاء.",
+"Opening your friend's link…": "جارٍ فتح رابط صديقك…",
+"Making your link…": "جارٍ إنشاء رابطك…",
+"This link has run out. Ask your friend to send a new one.": "انتهت صلاحية هذا الرابط. اطلب من صديقك إرسال رابط جديد.",
+"That link couldn't be opened. Check your connection and try again.": "تعذّر فتح هذا الرابط. تحقق من اتصالك وحاول مرة أخرى."
 }

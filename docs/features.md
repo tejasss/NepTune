@@ -191,11 +191,14 @@ Everything NepTune does, in detail. The short version is in the [README](../READ
   for their card; it comes only if they tap Share. Either side can share later or send again. What the app
   says of a message is what it knows: waiting to send, sent, and delivered only once the other phone said
   so. Before your name is ever sent, NepTune shows it to you and asks. You can unfollow, remove a
-  follower, block and unblock; someone who already has your card may keep it. There's no account, no
-  server and no push notification: messages travel over the same public relays rooms use, signed by the
+  follower, block and unblock; someone who already has your card may keep it. There's no account
+  and no push notification: messages travel over the same public relays rooms use, signed by the
   sender and sealed so only the other phone can open them, relays are asked to drop them after a week, and
   they're picked up the next time NepTune is opened. Both of you need 1.13.1 or newer to be told
-  who added you: older versions take a shared card, and don't say when they've added someone. A code never says when or how
+  who added you: older versions take a shared card, and don't say when they've added someone. "Send link" makes a short link:
+  the card is encrypted on the phone and kept on NepTune's server for 30 days, and its key is only in the
+  link, after the `#`, so the server can't read it. Without a connection to it the link holds the whole card, as the QR code
+  always does. A code never says when or how
   many times you played something, and songs and artists you've hidden stay out of it.
 - **Pace mode.** Songs in step with a walk or a run (Settings › Playback › Pace mode, or the player's "…").
   The pace is the steps your phone counts, or one you set. Each song is sped up or slowed down

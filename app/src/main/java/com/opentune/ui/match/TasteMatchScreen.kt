@@ -1,6 +1,5 @@
 package com.opentune.ui.match
 
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.compose.animation.core.Animatable
@@ -47,6 +46,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -81,6 +81,7 @@ import com.opentune.data.library.LibraryStore
 import com.opentune.data.library.SongRef
 import com.opentune.data.match.TasteCard
 import com.opentune.data.match.TasteFriend
+import com.opentune.data.match.TasteLinks
 import com.opentune.data.match.TasteMailbox
 import com.opentune.data.match.TasteMatch
 import com.opentune.data.match.TasteMatches
@@ -117,6 +118,8 @@ import com.opentune.ui.theme.Text
 import com.opentune.ui.together.QrCode
 import com.opentune.ui.wrapped.type
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The two colours of a match: this phone's person and the friend. */
@@ -188,6 +191,7 @@ fun TasteMatchScreen(contentPadding: PaddingValues, incoming: String?, onBack: (
     var showingCode by rememberSaveable { mutableStateOf(false) }
     var ask by remember { mutableStateOf<Ask?>(null) }
     val channels by Channels.saved.collectAsState()
+    val sendLink = rememberSendLink()
     ListenForFriends()
     // A link opens its match once, not again when this page is come back to.
     var taken by rememberSaveable { mutableStateOf(false) }
@@ -202,8 +206,9 @@ fun TasteMatchScreen(contentPadding: PaddingValues, incoming: String?, onBack: (
             else -> Unit
         }
     }
-    fun take(text: String) {
-        val card = TasteCard.find(text)
+    /** The short link being opened, kept so turning the phone starts it again. */
+    var opening by rememberSaveable { mutableStateOf<String?>(null) }
+    fun take(card: TasteCard?) {
         when {
             card == null || card.artists.isEmpty() && card.songs.isEmpty() -> Pills.error(Tr.t("That isn't a Taste Match code, or part of it is missing"), context)
             TasteMatches.isMine(card) -> Pills.info(Tr.t("That's your own code. Send it to a friend to compare."), context)
@@ -212,6 +217,21 @@ fun TasteMatchScreen(contentPadding: PaddingValues, incoming: String?, onBack: (
             // Nothing is kept or sent until they've seen what goes and said yes.
             else -> ask = Ask.Name(card.shownName(), asking = false) { added(card, told = true) }
         }
+    }
+    fun take(text: String) {
+        val card = TasteCard.find(text)
+        if (card == null && TasteLinks.isIn(text)) opening = text else take(card)
+    }
+    LaunchedEffect(opening) {
+        val text = opening ?: return@LaunchedEffect
+        Pills.info(Tr.t("Opening your friend's link…"), context)
+        when (val o = TasteLinks.open(text)) {
+            is TasteLinks.Opened.Card -> take(o.card)
+            TasteLinks.Opened.Broken -> take(null)
+            TasteLinks.Opened.Gone -> Pills.error(Tr.t("This link has run out. Ask your friend to send a new one."), context)
+            TasteLinks.Opened.NoAnswer -> Pills.error(Tr.t("That link couldn't be opened. Check your connection and try again."), context)
+        }
+        opening = null
     }
     LaunchedEffect(incoming) { if (incoming != null && !taken) { taken = true; take(incoming) } }
     if (scanning) com.opentune.ui.account.CodesDialog({ scanning = false }, taste = ::take)
@@ -227,7 +247,7 @@ fun TasteMatchScreen(contentPadding: PaddingValues, incoming: String?, onBack: (
                 else Pills.error(Tr.t("This device has no camera"), context)
             },
             showCode = { showingCode = true },
-            sendLink = { if (mine?.enough == true) { TasteMatches.given(); shareCard(context, mine) } else Pills.info(notReady(), context) },
+            sendLink = { if (mine?.enough == true) { TasteMatches.given(); sendCard(mine, sendLink) } else Pills.info(notReady(), context) },
             share = { p -> if (mine?.enough == true) ask = Ask.Share(p) else Pills.info(notReady(), context) },
             notNow = { TasteMatches.notNow(it.key) },
             followBack = { p -> agreed(named(p.name)) { TasteMatches.followBack(p.key) } },
@@ -343,11 +363,11 @@ private fun ShareDialog(whose: String, onClose: () -> Unit, onNotNow: () -> Unit
 /** This phone's code, its name and what's in it. */
 @Composable
 private fun MyCodeSheet(mine: TasteCard?, onClose: () -> Unit) {
-    val context = LocalContext.current
+    val sendLink = rememberSendLink()
     var naming by remember { mutableStateOf(false) }
     AwaitAnswers(mine)
     if (naming) NameDialog(mine?.name.orEmpty()) { naming = false }
-    FloatingCard(onDismiss = onClose, title = "My code") { MyCode(mine, onRename = { naming = true }, onSend = { mine?.let { shareCard(context, it) } }) }
+    FloatingCard(onDismiss = onClose, title = "My code") { MyCode(mine, onRename = { naming = true }, onSend = { mine?.let { sendCard(it, sendLink) } }) }
 }
 
 @Composable
@@ -374,7 +394,7 @@ internal fun MyCode(mine: TasteCard?, onRename: () -> Unit, onSend: () -> Unit) 
             }
         }
         Text(
-            "Your code holds your name and your top artists, genres and songs, and nothing else about your listening. It goes only to whoever you show or send it to. When you add someone, they're sent your name so they can add you back, and nothing of your taste unless you share it.",
+            "Your code holds your name and your top artists, genres and songs, and nothing else about your listening. It goes only to whoever you show or send it to, and a link you send works for about a month. When you add someone, they're sent your name so they can add you back, and nothing of your taste unless you share it.",
             Modifier.padding(horizontal = 8.dp, vertical = 14.dp),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
         )
@@ -667,10 +687,38 @@ private fun Initial(name: String, size: Dp, color: Color) {
     }
 }
 
-private fun shareCard(context: Context, card: TasteCard) {
-    val text = Tr.f("How close is our taste in music? Open this in NepTune to find out.\n{0}", card.link)
-    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), Tr.t("Send your Taste Match")))
+/** Opens the share sheet with a link in a message, under a title. */
+internal typealias SendLink = (link: String, title: String, message: (String) -> String) -> Unit
+
+/**
+ * Sends a link as a message. A card's own is made short first, which takes a moment and the
+ * server; without it the link goes as it is. A second tap meanwhile does nothing.
+ */
+@Composable
+internal fun rememberSendLink(): SendLink {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    return { link, title, message ->
+        if (!busy) {
+            busy = true
+            scope.launch {
+                try {
+                    val slow = launch { delay(600); Pills.info(Tr.t("Making your link…"), context) }
+                    val short = TasteLinks.toSend(link)
+                    slow.cancel()
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message(short))
+                    runCatching { context.startActivity(Intent.createChooser(send, title)) }
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
 }
+
+private fun sendCard(card: TasteCard, send: SendLink) =
+    send(card.link, Tr.t("Send your Taste Match")) { Tr.f("How close is our taste in music? Open this in NepTune to find out.\n{0}", it) }
 
 // ---- One match ----
 
@@ -696,6 +744,7 @@ fun TasteFriendScreen(key: String, contentPadding: PaddingValues, actions: SongA
         return
     }
     val mine = rememberMyCard()
+    val sendLink = rememberSendLink()
     val hidden by LibraryStore.hidden.collectAsState()
     val match = remember(mine, theirs) { mine?.let { TasteMatch(it, theirs) } }
     var attempt by remember { mutableIntStateOf(0) }
@@ -731,7 +780,7 @@ fun TasteFriendScreen(key: String, contentPadding: PaddingValues, actions: SongA
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             CodeCard(mine)
             Spacer(Modifier.height(16.dp))
-            SheetButton("Send link instead", onClick = { shareCard(context, mine) }, icon = ImageVector.vectorResource(AppIcons.Share), modifier = Modifier.fillMaxWidth())
+            SheetButton("Send link instead", onClick = { sendCard(mine, sendLink) }, icon = ImageVector.vectorResource(AppIcons.Share), modifier = Modifier.fillMaxWidth())
         }
     }
     TasteFriendPage(

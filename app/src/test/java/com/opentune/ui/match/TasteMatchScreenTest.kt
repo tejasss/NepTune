@@ -72,6 +72,7 @@ class TasteMatchScreenTest {
         AppSettings.init(ApplicationProvider.getApplicationContext())
         AppSettings.updateUi { it.copy(reduceAnimation = true, reduceBlur = true) }
         com.opentune.data.match.TasteMailbox.cutOff()
+        com.opentune.data.match.TasteLinks.cutOff()
         TasteMatches.init(ApplicationProvider.getApplicationContext())
     }
 

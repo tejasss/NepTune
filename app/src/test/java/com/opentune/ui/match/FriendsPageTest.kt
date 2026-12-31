@@ -32,6 +32,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.opentune.data.match.TasteBlocked
 import com.opentune.data.match.TasteCard
 import com.opentune.data.match.TasteCard.Taste
+import com.opentune.data.match.TasteLinks
 import com.opentune.data.match.TasteMatches
 import com.opentune.data.match.TasteMatches.Circle
 import com.opentune.data.match.TasteMatches.Person
@@ -47,6 +48,7 @@ import java.util.Base64
 import java.util.Random
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -81,6 +83,7 @@ class FriendsPageTest {
 
     @Before fun settings() {
         com.opentune.data.match.TasteMailbox.cutOff()
+        com.opentune.data.match.TasteLinks.cutOff()
         AppSettings.init(ApplicationProvider.getApplicationContext())
         AppSettings.updateUi { it.copy(reduceAnimation = true, reduceBlur = true) }
         File(ApplicationProvider.getApplicationContext<Application>().filesDir, "taste_matches.json").delete()
@@ -287,4 +290,64 @@ class FriendsPageTest {
     }
 
     private fun androidx.compose.ui.test.SemanticsNodeInteractionCollection.assertCountIs(n: Int) = assertEquals(n, fetchSemanticsNodes().size)
+
+    // ---- Short links ----
+
+    /** A server that keeps what it's given, as the real one does. */
+    private val kept = mutableMapOf<String, String>()
+    private val server: suspend (String, String?) -> TasteLinks.Reply? = { path, body ->
+        if (body == null) kept[path.substringAfter('/')]?.let { TasteLinks.Reply(200, it) } ?: TasteLinks.Reply(404, "{}")
+        else { kept["AAAAAAAAAA"] = body; TasteLinks.Reply(201, """{"id":"AAAAAAAAAA","expiresAt":"2099-01-01T00:00:00Z"}""") }
+    }
+    private fun toast() = org.robolectric.shadows.ShadowToast.getTextOfLatestToast()
+
+    @Test fun aShortLinkOpensLikeAWholeOne() {
+        TasteMatches.setName("Riya")
+        TasteLinks.cutOff(server)
+        val link = kotlinx.coroutines.runBlocking { TasteLinks.toSend(asha.link) }
+        assertTrue(link.length < asha.link.length)
+        show { TasteMatchScreen(PaddingValues(), link, {}, {}) }
+        // The same question as for a scanned code: their name came out of the link.
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Asha will see that you added them", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue("nothing is kept until they've said yes", TasteMatches.circle.value.following.isEmpty())
+    }
+
+    @Test fun aShortLinkThatDoesntOpenSaysWhy() {
+        TasteLinks.cutOff(server)
+        val link = kotlinx.coroutines.runBlocking { TasteLinks.toSend(asha.link) }
+        kept.clear()
+        show { TasteMatchScreen(PaddingValues(), link, {}, {}) }
+        compose.waitUntil(5_000) { toast()?.contains("run out") == true }
+    }
+
+    @Test fun withoutAConnectionAShortLinkSaysSo() {
+        TasteLinks.cutOff(server)
+        val link = kotlinx.coroutines.runBlocking { TasteLinks.toSend(asha.link) }
+        TasteLinks.cutOff()
+        show { TasteMatchScreen(PaddingValues(), link, {}, {}) }
+        compose.waitUntil(5_000) { toast()?.contains("Check your connection") == true }
+    }
+
+    private fun sent(): String? {
+        val chooser = org.robolectric.Shadows.shadowOf(compose.activity).nextStartedActivity ?: return null
+        @Suppress("DEPRECATION")
+        return chooser.getParcelableExtra<android.content.Intent>(android.content.Intent.EXTRA_INTENT)!!.getStringExtra(android.content.Intent.EXTRA_TEXT)
+    }
+
+    @Test fun whatIsSentIsShortAndTheWholeCardWithoutTheServer() {
+        TasteLinks.cutOff { path, body -> kotlinx.coroutines.delay(50); server(path, body) }
+        lateinit var send: SendLink
+        show { send = rememberSendLink() }
+        compose.runOnIdle { repeat(3) { send(asha.link, "Send") { "Look: $it" } } }
+        var text: String? = null
+        compose.waitUntil(5_000) { text = text ?: sent(); text != null }
+        assertTrue(text!!, text!!.startsWith("Look: https://tejasss.github.io/NepTune/match/#AAAAAAAAAA") && text!!.length < 85)
+        compose.waitForIdle()
+        assertNull("tapped three times, sent once", sent())
+        TasteLinks.cutOff()
+        compose.runOnIdle { send(asha.link, "Send") { it } }
+        text = null
+        compose.waitUntil(5_000) { text = text ?: sent(); text != null }
+        assertEquals(asha.link, text)
+    }
 }

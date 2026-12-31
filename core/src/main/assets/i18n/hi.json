@@ -4489,7 +4489,7 @@
 "{0} sees this match too. They get your top artists, genres and songs.": "{0} को भी यह मैच दिखेगा। उन्हें आपके सबसे पसंदीदा कलाकार, शैलियाँ और गाने मिलेंगे।",
 "{0} sees this match too. They get your name, “{1}”, and your top artists, genres and songs.": "{0} को भी यह मैच दिखेगा। उन्हें आपका नाम, “{1}”, और आपके सबसे पसंदीदा कलाकार, शैलियाँ और गाने मिलेंगे।",
 "My code": "मेरा कोड",
-"Your code holds your name and your top artists, genres and songs, and nothing else about your listening. It goes only to whoever you show or send it to. When you add someone, they're sent your name so they can add you back, and nothing of your taste unless you share it.": "आपके कोड में आपका नाम और आपके सबसे पसंदीदा कलाकार, शैलियाँ और गाने होते हैं, आपके सुनने के बारे में और कुछ नहीं। यह सिर्फ़ उन्हीं के पास जाता है जिन्हें आप इसे दिखाते या भेजते हैं। जब आप किसी को जोड़ते हैं, तो उन्हें आपका नाम भेजा जाता है ताकि वे आपको वापस जोड़ सकें, और आपकी पसंद तब तक नहीं भेजी जाती जब तक आप शेयर न करें।",
+"Your code holds your name and your top artists, genres and songs, and nothing else about your listening. It goes only to whoever you show or send it to, and a link you send works for about a month. When you add someone, they're sent your name so they can add you back, and nothing of your taste unless you share it.": "आपके कोड में आपका नाम और आपके सबसे पसंदीदा कलाकार, शैलियाँ और गाने होते हैं, आपके सुनने के बारे में और कुछ नहीं। यह सिर्फ़ उन्हीं के पास जाता है जिन्हें आप इसे दिखाते या भेजते हैं। आपका भेजा लिंक करीब एक महीने तक काम करता है। जब आप किसी को जोड़ते हैं, तो उन्हें आपका नाम भेजा जाता है ताकि वे आपको वापस जोड़ सकें, और आपकी पसंद तब तक नहीं भेजी जाती जब तक आप शेयर न करें।",
 "Scan a friend's code": "दोस्त का कोड स्कैन करें",
 "Find by name": "नाम से खोजें",
 "Nobody here by that name": "इस नाम का यहाँ कोई नहीं है",
@@ -4519,5 +4519,9 @@
 "{0} friends": "{0} दोस्त",
 "Pending": "बाकी",
 "You added them": "आपने इन्हें जोड़ा",
-"People who add you, and people you've added who don't have your card yet, wait here until you're friends.": "जो लोग आपको जोड़ते हैं, और जिन्हें आपने जोड़ा है पर जिनके पास अभी आपका कार्ड नहीं है, वे दोस्त बनने तक यहाँ रहते हैं।"
+"People who add you, and people you've added who don't have your card yet, wait here until you're friends.": "जो लोग आपको जोड़ते हैं, और जिन्हें आपने जोड़ा है पर जिनके पास अभी आपका कार्ड नहीं है, वे दोस्त बनने तक यहाँ रहते हैं।",
+"Opening your friend's link…": "आपके दोस्त का लिंक खुल रहा है…",
+"Making your link…": "आपका लिंक बन रहा है…",
+"This link has run out. Ask your friend to send a new one.": "इस लिंक की अवधि खत्म हो गई है। अपने दोस्त से नया लिंक भेजने को कहें।",
+"That link couldn't be opened. Check your connection and try again.": "वह लिंक नहीं खुल सका। अपना कनेक्शन जाँचें और फिर कोशिश करें।"
 }

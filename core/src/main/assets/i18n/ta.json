@@ -4489,7 +4489,7 @@
 "{0} sees this match too. They get your top artists, genres and songs.": "{0} இந்தப் பொருத்தத்தையும் காண்பார். உங்கள் முதன்மை கலைஞர்கள், வகைகள், பாடல்கள் அவருக்குக் கிடைக்கும்.",
 "{0} sees this match too. They get your name, “{1}”, and your top artists, genres and songs.": "{0} இந்தப் பொருத்தத்தையும் காண்பார். உங்கள் பெயர் “{1}”, முதன்மை கலைஞர்கள், வகைகள், பாடல்கள் அவருக்குக் கிடைக்கும்.",
 "My code": "எனது குறியீடு",
-"Your code holds your name and your top artists, genres and songs, and nothing else about your listening. It goes only to whoever you show or send it to. When you add someone, they're sent your name so they can add you back, and nothing of your taste unless you share it.": "உங்கள் குறியீட்டில் உங்கள் பெயரும் முதன்மை கலைஞர்கள், வகைகள், பாடல்களும் உள்ளன, நீங்கள் கேட்பது பற்றி வேறு எதுவும் இல்லை. நீங்கள் காட்டுபவருக்கு அல்லது அனுப்புபவருக்கு மட்டுமே அது செல்லும். ஒருவரைச் சேர்க்கும்போது, அவர் உங்களைத் திரும்பச் சேர்க்க உங்கள் பெயர் அனுப்பப்படும்; நீங்கள் பகிராத வரை உங்கள் ரசனை அனுப்பப்படாது.",
+"Your code holds your name and your top artists, genres and songs, and nothing else about your listening. It goes only to whoever you show or send it to, and a link you send works for about a month. When you add someone, they're sent your name so they can add you back, and nothing of your taste unless you share it.": "உங்கள் குறியீட்டில் உங்கள் பெயரும் முதன்மை கலைஞர்கள், வகைகள், பாடல்களும் உள்ளன, நீங்கள் கேட்பது பற்றி வேறு எதுவும் இல்லை. நீங்கள் காட்டுபவருக்கு அல்லது அனுப்புபவருக்கு மட்டுமே அது செல்லும். நீங்கள் அனுப்பும் இணைப்பு சுமார் ஒரு மாதம் வேலை செய்யும். ஒருவரைச் சேர்க்கும்போது, அவர் உங்களைத் திரும்பச் சேர்க்க உங்கள் பெயர் அனுப்பப்படும்; நீங்கள் பகிராத வரை உங்கள் ரசனை அனுப்பப்படாது.",
 "Scan a friend's code": "நண்பரின் குறியீட்டை ஸ்கேன் செய்",
 "Find by name": "பெயரால் தேடு",
 "Nobody here by that name": "அந்தப் பெயரில் இங்கு யாரும் இல்லை",
@@ -4519,5 +4519,9 @@
 "{0} friends": "{0} நண்பர்கள்",
 "Pending": "நிலுவையில்",
 "You added them": "நீங்கள் சேர்த்தீர்கள்",
-"People who add you, and people you've added who don't have your card yet, wait here until you're friends.": "உங்களைச் சேர்ப்பவர்களும், நீங்கள் சேர்த்து இன்னும் உங்கள் கார்டு இல்லாதவர்களும், நண்பர்களாகும் வரை இங்கே இருப்பார்கள்."
+"People who add you, and people you've added who don't have your card yet, wait here until you're friends.": "உங்களைச் சேர்ப்பவர்களும், நீங்கள் சேர்த்து இன்னும் உங்கள் கார்டு இல்லாதவர்களும், நண்பர்களாகும் வரை இங்கே இருப்பார்கள்.",
+"Opening your friend's link…": "உங்கள் நண்பரின் இணைப்பு திறக்கப்படுகிறது…",
+"Making your link…": "உங்கள் இணைப்பு உருவாக்கப்படுகிறது…",
+"This link has run out. Ask your friend to send a new one.": "இந்த இணைப்பு காலாவதியாகிவிட்டது. புதியதை அனுப்புமாறு உங்கள் நண்பரிடம் கேளுங்கள்.",
+"That link couldn't be opened. Check your connection and try again.": "அந்த இணைப்பைத் திறக்க முடியவில்லை. உங்கள் இணைய இணைப்பைச் சரிபார்த்து மீண்டும் முயலுங்கள்."
 }
