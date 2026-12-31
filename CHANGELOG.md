@@ -10,6 +10,8 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-31
+
 - One place for codes: scan a friend's Taste Match, a room, a channel or a TV with the same camera,
   from Search, the account menu, Taste Match or Listen together, and flip it to show your own.
 
