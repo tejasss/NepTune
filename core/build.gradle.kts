@@ -1,6 +1,5 @@
 plugins {
     id("com.android.library")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
@@ -64,6 +63,9 @@ android {
         buildConfig = true
     }
     testOptions {
+        // What the tests ran on before Android Gradle plugin 9, which takes compileSdk otherwise:
+        // the oldest Android the app runs on, for the ones that don't name one.
+        targetSdk = 26
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
     }

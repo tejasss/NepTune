@@ -1,6 +1,5 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
@@ -78,8 +77,8 @@ android {
     // builds it, so the Android release ships without Telegram). TDLib's own JsonClient.java, which the library
     // binds to, is checked in beside the script. Without the libraries the app still builds for
     // tests and local runs, with Telegram unavailable; an APK that ships can't (see below).
-    sourceSets["main"].java.srcDir(rootProject.file("third_party/tdlib/java"))
-    sourceSets["main"].jniLibs.srcDir(rootProject.file("third_party/tdlib/out/jniLibs"))
+    sourceSets["main"].java.directories += rootProject.file("third_party/tdlib/java").path
+    sourceSets["main"].jniLibs.directories += rootProject.file("third_party/tdlib/out/jniLibs").path
     // No encrypted dependency report in the APK: only Google can read it, and
     // F-Droid-style repositories (IzzyOnDroid) flag it.
     dependenciesInfo {
@@ -95,7 +94,7 @@ android {
         buildConfig = true
     }
     // The recorded service answers the tests read live with the code they came from, in :core.
-    sourceSets["test"].resources.srcDir(rootProject.file("core/src/test/resources"))
+    sourceSets["test"].resources.directories += rootProject.file("core/src/test/resources").path
     testOptions {
         // Lets JVM tests run code that logs through android.util.Log.
         unitTests.isReturnDefaultValues = true
@@ -117,7 +116,9 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.compose.material3:material3")
+    // Named, not left to the BOM: the Expressive shapes, motion and loading indicator are only
+    // public from 1.5, which until now came in unseen with material-kolor.
+    implementation("androidx.compose.material3:material3:1.5.0-alpha04")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.animation:animation")
     // Full Material 3 color schemes from one seed color: accent picker and
@@ -127,7 +128,7 @@ dependencies {
     implementation("dev.chrisbanes.haze:haze:1.7.1")
     // Apple-style Liquid Glass (lens refraction, highlights) on Android 13+.
     implementation("io.github.kyant0:backdrop:2.0.0-alpha03")
-    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.navigation:navigation-compose:2.8.5")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
