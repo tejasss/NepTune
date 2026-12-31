@@ -10,6 +10,8 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
 
 ## [Unreleased]
 
+## [1.13.1] - 2026-12-31
+
 - Friends: see who added you. When someone scans your Taste Match code you find them under Followers and
   can follow them back, and either of you can share your card, or send it again, whenever you like.
 - Friends, Followers and Following each have their own tab, with what's known of anything you sent:

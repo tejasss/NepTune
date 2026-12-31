@@ -1,0 +1,4 @@
+• Friends: see who added you. When someone scans your Taste Match code you find them under Followers and   can follow them back, and either of you can share your card, or send it again, whenever you like.
+• Friends, Followers and Following each have their own tab, with what's known of anything you sent:   waiting to send, sent, delivered or requested. You can unfollow, remove a follower or block someone.
+• Adding someone now sends them your name, so they know who it was. NepTune shows you the name before the   first time it's sent. Your artists, genres and songs still go to someone only when you tap Share.
+• Podcasts and audiobooks no longer crash when you retry after an error, and casting, Telegram music and   lyric videos give up with an error when something stops answering, rather than waiting for good.
