@@ -693,6 +693,8 @@ data class InterfaceSettings(
     val speedDial: Boolean = true,
     /** Listening streaks and small milestones under Home's greeting. */
     val homeStreaks: Boolean = true,
+    /** The Listen together card near the top of Home. */
+    val homeTogether: Boolean = true,
     /** The daylist card near the top of Home. */
     val homeDaylist: Boolean = true,
     /** The Podcasts tab in the dock and podcast rows on Home; off, both are left out. */

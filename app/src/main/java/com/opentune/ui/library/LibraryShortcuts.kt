@@ -75,7 +75,8 @@ private val TILE_SHAPE: androidx.compose.foundation.shape.CornerBasedShape
 
 /**
  * The top of Library: Liked Music and Downloads first, larger, each with the covers of
- * the songs last added to it; under them the rest, quieter, on the page's own surface
+ * the songs last added to it, and Listen together right across under them, where it's
+ * seen without looking for it; then the rest, quieter, on the page's own surface
  * with the theme's accent on their icons. The rest are spread over even rows, as many
  * across as fit (two on a phone), and a row left short shares its width between the
  * tiles in it, so whichever of them are shown, none is left on its own beside a gap.
@@ -86,6 +87,7 @@ internal fun LibraryShortcuts(
     likedCovers: List<String>,
     downloads: LibraryShortcut,
     downloadCovers: List<String>,
+    together: LibraryShortcut,
     others: List<LibraryShortcut>,
     modifier: Modifier = Modifier,
 ) {
@@ -104,6 +106,12 @@ internal fun LibraryShortcuts(
                     badge = Brush.linearGradient(listOf(accent, accent)), onBadge = MaterialTheme.colorScheme.onPrimary, wash = accent, tone = 1,
                 )
             }
+            val mark = MaterialTheme.colorScheme.primaryContainer
+            LeadTile(
+                together, emptyList(), Modifier.fillMaxWidth(), wide = true,
+                badge = Brush.linearGradient(listOf(mark, mark)), onBadge = MaterialTheme.colorScheme.onPrimaryContainer,
+                wash = MaterialTheme.colorScheme.primary, tone = 2,
+            )
             evenRows(others.size, most).fold(0) { start, count ->
                 Row(horizontalArrangement = Arrangement.spacedBy(GAP)) {
                     for (i in start until start + count) QuietTile(others[i], Modifier.weight(1f))

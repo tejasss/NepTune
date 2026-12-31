@@ -1848,6 +1848,10 @@ private fun settingsSections(
                     ToggleRow("Streaks on Home", ui.homeStreaks, { v -> AppSettings.updateUi { it.copy(homeStreaks = v) } },
                         summary = "Your streak, new artists and listening hours on Home", icon = ImageVector.vectorResource(AppIcons.LocalFireDepartment))
                 },
+                Entry("Listen together on Home", "listen together friends room channel join card home hide") {
+                    ToggleRow("Listen together on Home", ui.homeTogether, { v -> AppSettings.updateUi { it.copy(homeTogether = v) } },
+                        summary = "Start or join a room from the top of Home", icon = ImageVector.vectorResource(AppIcons.Groups))
+                },
                 Entry("Speed dial", "home most played quick grid shortcuts favourites top") {
                     ToggleRow("Speed dial", ui.speedDial, { v -> AppSettings.updateUi { it.copy(speedDial = v) } }, summary = "Your most-played songs, albums and artists at the top of Home", icon = ImageVector.vectorResource(AppIcons.GridView))
                 },

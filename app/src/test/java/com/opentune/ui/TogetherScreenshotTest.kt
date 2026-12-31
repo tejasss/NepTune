@@ -77,15 +77,22 @@ class TogetherScreenshotTest {
         File("build/screenshots/$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    @Test fun start() = shoot("together-start") { StartRoom(code = null, onBack = {}) }
+    /** Start says what it's for, and what's missing while it can't be tapped. */
+    @Test fun start() {
+        shoot("together-start") { StartRoom(code = null, onBack = {}) }
+        compose.onNodeWithText("Play music and friends hear it in step, on their own phones.").assertIsDisplayed()
+        compose.onNodeWithText("Add your name above to start").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Your name").performTextInput("Asha")
+        compose.onNodeWithText("Add your name above to start").assertDoesNotExist()
+    }
 
     /** Join a room: the code, Paste, and Join as the one main button. */
     @Test fun startOnJoin() {
         shoot("together-start-join") { StartRoom(code = null, onBack = {}) }
-        compose.onNodeWithText("Join").performClick()
+        compose.onNodeWithText("Join room").performClick()
         compose.mainClock.advanceTimeBy(600)
         compose.waitForIdle()
-        compose.onNodeWithText("Room code").assertExists()
+        compose.onNodeWithText("Room or channel code").assertExists()
         compose.onNodeWithText("Paste").assertExists()
         compose.onNodeWithText("Join a room").assertIsNotEnabled()
         val view = compose.activity.window.decorView
@@ -102,7 +109,7 @@ class TogetherScreenshotTest {
         compose.onNodeWithText("K7QX-M2PA-9DTE").assertExists()
         compose.onNodeWithText("Join").assertIsEnabled()
         compose.onNodeWithText("Start a room").assertDoesNotExist()
-        compose.onNodeWithText("Room code").assertDoesNotExist()
+        compose.onNodeWithText("Room or channel code").assertDoesNotExist()
         assertNull("Opening an invite must not join before confirmation", Together.room.value)
     }
 

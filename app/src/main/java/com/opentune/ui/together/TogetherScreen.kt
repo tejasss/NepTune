@@ -249,9 +249,8 @@ internal fun StartRoom(
         item {
             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Hero(height = 148.dp)
-                Text(
-                    if (invite != null) "Listen with your friends in NepTune. Tap Join when you’re ready."
-                    else "Start a room and friends hear what you play, in step, on their own phones. Join a friend's room with their code, or meet in a channel by its name.",
+                if (invite != null) Text(
+                    "Listen with your friends in NepTune. Tap Join when you’re ready.",
                     style = MaterialTheme.typography.bodyLarge,
                     // Body text at full strength: the grey it had read faint on black.
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
@@ -262,10 +261,18 @@ internal fun StartRoom(
         }
         item {
             Column(Modifier.padding(horizontal = 24.dp)) {
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(if (invite == null) 12.dp else 24.dp))
                 if (invite == null) {
                     ModeSwitch(mode, onPick = { mode = it }, enabled = !opening)
-                    Spacer(Modifier.height(24.dp))
+                    // What the chosen one is for, and only that. Two lines kept, so the page doesn't jump between them.
+                    Text(
+                        mode.about,
+                        Modifier.fillMaxWidth().padding(horizontal = 4.dp).padding(top = 16.dp, bottom = 20.dp),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
+                        textAlign = TextAlign.Center,
+                        minLines = 2,
+                    )
                 }
                 FieldLabel("Your name")
                 NameField(name, { name = it.take(30) }, enabled = !opening)
@@ -300,13 +307,20 @@ internal fun StartRoom(
                         },
                         label = "mode",
                     ) { shown ->
-                        if (shown == StartMode.Host) {
+                        if (shown == StartMode.Host) Column {
                             StartButton(opening = opening, enabled = name.isNotBlank()) { onStart(name) }
+                            Text(
+                                if (name.isBlank()) "Add your name above to start" else "You'll get a link and a code to share.",
+                                Modifier.fillMaxWidth().padding(top = 10.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
                         } else if (shown == StartMode.Channels) {
                             ChannelsPane(name)
                         } else Column {
                             Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.weight(1f)) { FieldLabel("Room code", bottom = 0.dp) }
+                                Box(Modifier.weight(1f)) { FieldLabel("Room or channel code", bottom = 0.dp) }
                                 androidx.compose.material3.TextButton(onClick = paste, enabled = !opening) {
                                     Icon(ImageVector.vectorResource(AppIcons.ContentPaste), null, Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
@@ -361,8 +375,12 @@ internal fun StartRoom(
     }
 }
 
-/** The start page's tasks, in the order they stand in. */
-private enum class StartMode(val label: String) { Host("Host"), Join("Join"), Channels("Channels") }
+/** The start page's tasks, in the order they stand in, each with what it's for. */
+private enum class StartMode(val label: String, val about: String) {
+    Host("Start room", "Play music and friends hear it in step, on their own phones."),
+    Join("Join room", "Got a code or a link from a friend? Enter it here."),
+    Channels("Channels", "Rooms with a name. Friends who type the same name meet in the same place."),
+}
 
 /**
  * Start a room, join one, or go to a channel, as parts of one control; the lit part slides across.
@@ -537,7 +555,7 @@ private fun ChannelsPane(myName: String) {
             }
             Spacer(Modifier.height(24.dp))
         }
-        FieldLabel(if (saved.isEmpty()) "Channel name" else "Another channel")
+        FieldLabel(if (saved.isEmpty()) "Open or join a channel" else "Open or join another")
         NameField(title, { title = it.take(com.opentune.data.together.CHANNEL_NAME_MAX) }, enabled = !going, label = "Channel name", hint = "Night drive", icon = AppIcons.Groups, onGo = go)
         Spacer(Modifier.height(10.dp))
         NameField(pass, { pass = it.take(100) }, enabled = !going, label = "Passphrase", hint = "Passphrase, if it has one", icon = AppIcons.Lock, secret = true, onGo = go)
@@ -555,7 +573,7 @@ private fun ChannelsPane(myName: String) {
         }
         Text(
             if (myName.isBlank()) "Add your name above to join"
-            else "A channel is only there while someone is in it. Join an empty one and you open it. Its songs and chat aren't kept.",
+            else "If no one is in it yet, you open it. Songs and chat aren't kept once everyone leaves.",
             Modifier.fillMaxWidth().padding(top = 10.dp),
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurfaceVariant,

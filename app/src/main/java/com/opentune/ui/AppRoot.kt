@@ -810,6 +810,7 @@ fun AppRoot(vm: PlayerViewModel) {
                                 onRecognize = { pages.open("recognize") },
                                 covered = playerCovers,
                                 onOpenSpeedDial = { pages.open("speed-dial") },
+                                onTogether = { pages.open("together") },
                             )
                         }
                         page("speed-dial") {

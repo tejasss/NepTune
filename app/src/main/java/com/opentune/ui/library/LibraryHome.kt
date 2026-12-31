@@ -1,5 +1,6 @@
 package com.opentune.ui.library
 
+import com.opentune.ui.home.roomLine
 import com.opentune.ui.browse.grouped
 import com.opentune.ui.theme.AppShapes
 import androidx.compose.foundation.shape.CircleShape
@@ -524,12 +525,6 @@ fun LibraryScreen(contentPadding: PaddingValues, actions: SongActions, nav: Libr
                     nav.telegram,
                 ),
                 LibraryShortcut(
-                    ImageVector.vectorResource(AppIcons.Groups), "Listen together",
-                    room?.let { if (!it.channel.isNullOrBlank()) com.opentune.i18n.Tr.f("In {0} · {1}", it.channel.orEmpty(), it.members.size) else if (it.hosting) com.opentune.i18n.Tr.f("Your room · {0} in", it.members.size) else com.opentune.i18n.Tr.f("In {0}'s room", it.hostName ?: com.opentune.i18n.Tr.t("a friend")) }
-                        ?: com.opentune.i18n.Tr.t("With friends"),
-                    nav.together,
-                ),
-                LibraryShortcut(
                     ImageVector.vectorResource(AppIcons.Podcasts), "Podcasts",
                     if (podcastShows.isEmpty()) com.opentune.i18n.Tr.t("Your shows") else showCount(podcastShows.size),
                     nav.podcasts,
@@ -541,6 +536,12 @@ fun LibraryScreen(contentPadding: PaddingValues, actions: SongActions, nav: Libr
                 likedCovers = likedCovers,
                 downloads = LibraryShortcut(ImageVector.vectorResource(AppIcons.Download), "Downloads", if (doneCount == 0) "Offline songs" else songCount(doneCount), nav.downloads),
                 downloadCovers = downloadCovers,
+                together = LibraryShortcut(
+                    ImageVector.vectorResource(AppIcons.Groups), "Listen together",
+                    room?.let(::roomLine)
+                        ?: com.opentune.i18n.Tr.t("With friends"),
+                    nav.together,
+                ),
                 others = others,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )

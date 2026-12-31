@@ -27,6 +27,27 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], qualifiers = "w360dp-h800dp-xhdpi", application = android.app.Application::class)
 class HomePicksTest {
     @get:Rule val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+    /** Listen together is on Home's first screen, by name, unless it's turned off. */
+    @Test fun listenTogetherIsOneTapFromHome() {
+        ScreenCache.put(homeCacheKey(), listOf(HomeShelf("Recommended for you", (1..8).map { ShelfItem("Song $it", "Artist", null, "id$it", null) })))
+        var opened = 0
+        compose.setContent {
+            MaterialTheme(darkColorScheme()) {
+                Surface { HomeScreen(PaddingValues(), SongActions(null, false, { _, _, _, _ -> }, {}, {}), {}, {}, {}, onTogether = { opened++ }) }
+            }
+        }
+        compose.onNodeWithText("Listen together").performClick()
+        org.junit.Assert.assertEquals(1, opened)
+        val settings = com.opentune.data.settings.AppSettings
+        try {
+            settings.updateUi { it.copy(homeTogether = false) }
+            compose.waitForIdle()
+            compose.onNodeWithText("Listen together").assertDoesNotExist()
+        } finally {
+            settings.updateUi { it.copy(homeTogether = true) }
+        }
+    }
+
     @Test fun picksLeadHomeAndHistoryIsOneTapAway() {
         val picks = HomeShelf("Recommended for you", (1..8).map { ShelfItem("Song $it", "Artist", null, "id$it", null) })
         ScreenCache.put(homeCacheKey(), listOf(picks))

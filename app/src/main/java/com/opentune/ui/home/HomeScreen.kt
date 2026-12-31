@@ -115,6 +115,8 @@ fun HomeScreen(
     covered: Boolean = false,
     /** Opens every Speed dial pick on a page of its own. */
     onOpenSpeedDial: () -> Unit = {},
+    /** Opens Listen together. */
+    onTogether: () -> Unit = {},
 ) {
     val platform = "android"
     val runtime by com.opentune.data.config.RemoteConfig.state.collectAsState()
@@ -443,6 +445,7 @@ fun HomeScreen(
                 }
             }
             if (ui.homeStreaks && badges.isNotEmpty()) item(key = "streaks") { StreakPills(badges) }
+            if (ui.homeTogether) item(key = "together") { TogetherCard(onTogether) }
             // One card at a time above the music, so it starts on the first screen: the festival
             // corner first, then the dashboard's banners (Discord's last), once the corner is known empty.
             item(key = "festival") { FestivalCard(festival) }
