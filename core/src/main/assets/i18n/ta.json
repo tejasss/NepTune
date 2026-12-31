@@ -4495,10 +4495,7 @@
 "Nobody here by that name": "அந்தப் பெயரில் இங்கு யாரும் இல்லை",
 "Blocked": "தடுக்கப்பட்டவர்கள்",
 "Tap to unblock": "தடையை நீக்கத் தட்டவும்",
-"Followers": "பின்தொடர்பவர்கள்",
 "When you and someone have each other's card, they're here, with how close your tastes are and a blend of both to play. Scan a friend's code to start.": "உங்களிடமும் ஒருவரிடமும் ஒருவருக்கொருவர் கார்டு இருக்கும்போது, அவர் இங்கே தோன்றுவார், உங்கள் ரசனைகள் எவ்வளவு நெருக்கம் என்பதும் இருவரின் கலவையும் இருக்கும். தொடங்க நண்பரின் குறியீட்டை ஸ்கேன் செய்யவும்.",
-"People who add you show up here, and you can follow them back. Show or send your code to someone.": "உங்களைச் சேர்ப்பவர்கள் இங்கே தோன்றுவார்கள், அவர்களைத் திரும்பப் பின்தொடரலாம். யாருக்காவது உங்கள் குறியீட்டைக் காட்டவும் அல்லது அனுப்பவும்.",
-"People you've added who don't have your card yet are here. Share yours, and you're friends.": "நீங்கள் சேர்த்தும் இன்னும் உங்கள் கார்டு இல்லாதவர்கள் இங்கே உள்ளனர். உங்களுடையதைப் பகிருங்கள், நீங்கள் நண்பர்கள்.",
 "Requested · waiting to send": "கோரப்பட்டது · அனுப்பக் காத்திருக்கிறது",
 "Requested · no answer yet": "கோரப்பட்டது · இன்னும் பதில் இல்லை",
 "Requested": "கோரப்பட்டது",
@@ -4509,7 +4506,6 @@
 "Delivered": "சேர்ந்தது",
 "Sent, no answer yet": "அனுப்பப்பட்டது, இன்னும் பதில் இல்லை",
 "Can't be told: older code": "தெரிவிக்க முடியாது: பழைய குறியீடு",
-"Only you have this match": "இந்தப் பொருத்தம் உங்களிடம் மட்டுமே உள்ளது",
 "More for {0}": "{0} க்கான மேலும்",
 "Resend": "மீண்டும் அனுப்பு",
 "Follow back": "திரும்பப் பின்தொடர்",
@@ -4520,5 +4516,8 @@
 "1 new": "1 புதியது",
 "{0} new": "{0} புதியவை",
 "1 friend": "1 நண்பர்",
-"{0} friends": "{0} நண்பர்கள்"
+"{0} friends": "{0} நண்பர்கள்",
+"Pending": "நிலுவையில்",
+"You added them": "நீங்கள் சேர்த்தீர்கள்",
+"People who add you, and people you've added who don't have your card yet, wait here until you're friends.": "உங்களைச் சேர்ப்பவர்களும், நீங்கள் சேர்த்து இன்னும் உங்கள் கார்டு இல்லாதவர்களும், நண்பர்களாகும் வரை இங்கே இருப்பார்கள்."
 }

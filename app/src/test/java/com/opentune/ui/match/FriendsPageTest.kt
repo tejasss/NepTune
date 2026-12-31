@@ -101,7 +101,7 @@ class FriendsPageTest {
             }
         }
 
-    private fun page(on: Side, dark: Boolean = true, fontScale: Float = 1f, of: Circle = circle, mine: TasteCard? = me, actions: FriendActions = FriendActions()) =
+    private fun page(on: FriendsTab, dark: Boolean = true, fontScale: Float = 1f, of: Circle = circle, mine: TasteCard? = me, actions: FriendActions = FriendActions()) =
         show(dark, fontScale) { FriendsPage(of, mine, PaddingValues(), {}, actions = actions, startOn = on) }
 
     /** The whole screen, a dialog over it included. */
@@ -121,60 +121,62 @@ class FriendsPageTest {
     // ---- The tabs ----
 
     @Test fun friends() {
-        page(Side.FRIENDS); save("friends-dark")
+        page(FriendsTab.FRIENDS); save("friends-dark")
         compose.onNodeWithText("Nikhil wants to follow you back").assertIsDisplayed()
         listOf("Asha", "Delivered", "Sent", "Sent, no answer yet", "% match").forEach(::shows)
         compose.onNodeWithText("Resend").assertIsDisplayed()
     }
 
-    @Test fun followers() {
+    @Test fun pending() {
         var asked: Person? = null
-        page(Side.FOLLOWERS, actions = FriendActions(followBack = { asked = it })); save("followers-dark")
-        listOf("Ravi", "Just added you", "Added you", "Requested", "Requested · waiting to send").forEach(::shows)
-        // There's no card of theirs here, so no figure to show.
-        compose.onAllNodesWithText("% match", substring = true).assertCountIs(0)
-        shows("Ravi")
+        page(FriendsTab.PENDING, actions = FriendActions(followBack = { asked = it })); save("pending-dark")
+        // Each says who did the adding, and what became of what was sent.
+        listOf("Ravi", "Just added you", "Added you · Requested", "Added you · Requested · waiting to send",
+            "Zoya", "You added them · Sent", "You added them · Waiting to send", "Can't be told", "Share yours").forEach(::shows)
+        // Whoever added this phone comes first, and there's no figure without a card of theirs.
+        assertEquals(listOf("Ravi", "Tara", "Dev", "Isha", "Nikhil", "Zoya", "Arjun", "Leela", "Omar"), FriendsTab.PENDING.of(circle).map { it.name })
+        shows("Just added you")
+        compose.onAllNodesWithText("Just added you", substring = true).assertCountIs(1)
         compose.onAllNodesWithText("Follow back")[0].performClick()
         assertEquals("Ravi", asked?.name)
     }
 
-    @Test fun following() {
-        page(Side.FOLLOWING); save("following-dark")
-        listOf("Zoya", "Waiting to send", "Only you have this match", "Can't be told", "Share yours").forEach(::shows)
+    @Test fun aFollowerHasNoFigure() {
+        page(FriendsTab.PENDING, of = Circle(followers = circle.followers))
+        compose.onAllNodesWithText("% match", substring = true).assertCountIs(0)
     }
 
-    @Test fun light() { page(Side.FOLLOWERS, dark = false); save("followers-light") }
+    @Test fun light() { page(FriendsTab.PENDING, dark = false); save("pending-light") }
 
     @Test @Config(qualifiers = "w320dp-h568dp-xhdpi")
     fun largeTextOnASmallScreen() {
-        page(Side.FOLLOWING, fontScale = 2f); save("following-small-large-text")
-        listOf("Scan a friend's code", "Show my code", "Send link", "Followers", "Zoya", "Share yours").forEach(::shows)
+        page(FriendsTab.PENDING, fontScale = 2f); save("pending-small-large-text")
+        listOf("Scan a friend's code", "Show my code", "Send link", "Pending", "Zoya", "Share yours").forEach(::shows)
     }
 
     @Test fun tabsCountAndSwitch() {
         var looked: List<String>? = null
-        page(Side.FOLLOWERS, actions = FriendActions(looked = { looked = it }))
+        page(FriendsTab.PENDING, actions = FriendActions(looked = { looked = it }))
         val tabs = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
-        assertEquals(listOf("4, Friends", "4, Followers", "5, Following"), compose.onAllNodes(tabs).fetchSemanticsNodes().map { n -> n.config[SemanticsProperties.Text].joinToString { it.text } })
+        assertEquals(listOf("4, Friends", "9, Pending"), compose.onAllNodes(tabs).fetchSemanticsNodes().map { n -> n.config[SemanticsProperties.Text].joinToString { it.text } })
         assertEquals("marked while they're being looked at", null, looked)
-        compose.onNode(tabs and hasText("Following")).performClick()
+        compose.onNode(tabs and hasText("Friends")).performClick()
         compose.waitForIdle()
         assertEquals(listOf(key(6)), looked)
-        shows("Zoya")
+        shows("Asha")
     }
 
     @Test fun eachEmptyTabSaysWhatGoesThere() {
-        page(Side.FRIENDS, of = Circle(), mine = me.copy(artists = emptyList())); save("friends-empty")
+        page(FriendsTab.FRIENDS, of = Circle(), mine = me.copy(artists = emptyList())); save("friends-empty")
         shows("Scan a friend's code to start")
         val tabs = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
-        compose.onNode(tabs and hasText("Followers")).performClick(); shows("People who add you show up here")
-        compose.onNode(tabs and hasText("Following")).performClick(); shows("Share yours, and you're friends")
+        compose.onNode(tabs and hasText("Pending")).performClick(); shows("wait here until you're friends")
         compose.onNodeWithText("Find by name").assertDoesNotExist()
     }
 
     @Test fun searchingByNameComesWithACrowd() {
         fun many(n: Int) = Circle(followers = (0 until n).map { person(100 + it, if (it == 7) "Zubin" else "Person $it", Side.FOLLOWERS) })
-        page(Side.FOLLOWERS, of = many(11))
+        page(FriendsTab.PENDING, of = many(11))
         compose.onNodeWithText("Find by name").performTextInput("zub")
         compose.waitForIdle()
         shows("Zubin")
@@ -182,12 +184,12 @@ class FriendsPageTest {
     }
 
     @Test fun noSearchForTen() {
-        page(Side.FOLLOWERS, of = Circle(followers = (0 until 10).map { person(100 + it, "P$it", Side.FOLLOWERS) }))
+        page(FriendsTab.PENDING, of = Circle(followers = (0 until 10).map { person(100 + it, "P$it", Side.FOLLOWERS) }))
         compose.onNodeWithText("Find by name").assertDoesNotExist()
     }
 
     @Test fun withoutEnoughListeningARequestSaysWhyItCantBeAnswered() {
-        page(Side.FRIENDS, mine = me.copy(artists = emptyList()))
+        page(FriendsTab.FRIENDS, mine = me.copy(artists = emptyList()))
         compose.onNodeWithText("Your card is ready to share once", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Share").assertIsNotEnabled()
         compose.onNodeWithText("Not now").performClick()
@@ -195,7 +197,7 @@ class FriendsPageTest {
 
     @Test fun theRestOfWhatCanBeDoneIsBehindMore() {
         var did = ""
-        page(Side.FRIENDS, actions = FriendActions(block = { did = it.name }))
+        page(FriendsTab.FRIENDS, actions = FriendActions(block = { did = it.name }))
         compose.onNodeWithContentDescription("More for Asha").assertTouchHeightIsEqualTo(48.dp).performClick()
         compose.waitForIdle(); save("friend-more")
         listOf("See your match", "Share yours", "Unfollow", "Remove follower", "Block").forEach { compose.onNodeWithText(it).assertExists() }

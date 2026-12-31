@@ -4495,10 +4495,7 @@
 "Nobody here by that name": "इस नाम का यहाँ कोई नहीं है",
 "Blocked": "ब्लॉक किए गए",
 "Tap to unblock": "अनब्लॉक करने के लिए टैप करें",
-"Followers": "फ़ॉलोअर",
 "When you and someone have each other's card, they're here, with how close your tastes are and a blend of both to play. Scan a friend's code to start.": "जब आपके और किसी के पास एक-दूसरे का कार्ड होता है, तो वे यहाँ दिखते हैं, साथ में आपकी पसंद कितनी मिलती है और चलाने के लिए दोनों का मिश्रण। शुरू करने के लिए दोस्त का कोड स्कैन करें।",
-"People who add you show up here, and you can follow them back. Show or send your code to someone.": "जो लोग आपको जोड़ते हैं वे यहाँ दिखते हैं, और आप उन्हें वापस फ़ॉलो कर सकते हैं। किसी को अपना कोड दिखाएँ या भेजें।",
-"People you've added who don't have your card yet are here. Share yours, and you're friends.": "जिन लोगों को आपने जोड़ा है और जिनके पास अभी आपका कार्ड नहीं है, वे यहाँ हैं। अपना कार्ड शेयर करें, और आप दोस्त बन जाएँगे।",
 "Requested · waiting to send": "अनुरोध किया · भेजा जाना बाकी",
 "Requested · no answer yet": "अनुरोध किया · अभी जवाब नहीं",
 "Requested": "अनुरोध किया",
@@ -4509,7 +4506,6 @@
 "Delivered": "पहुँच गया",
 "Sent, no answer yet": "भेजा गया, अभी जवाब नहीं",
 "Can't be told: older code": "बताया नहीं जा सकता: पुराना कोड",
-"Only you have this match": "यह मैच सिर्फ़ आपके पास है",
 "More for {0}": "{0} के लिए और विकल्प",
 "Resend": "फिर से भेजें",
 "Follow back": "वापस फ़ॉलो करें",
@@ -4520,5 +4516,8 @@
 "1 new": "1 नया",
 "{0} new": "{0} नए",
 "1 friend": "1 दोस्त",
-"{0} friends": "{0} दोस्त"
+"{0} friends": "{0} दोस्त",
+"Pending": "बाकी",
+"You added them": "आपने इन्हें जोड़ा",
+"People who add you, and people you've added who don't have your card yet, wait here until you're friends.": "जो लोग आपको जोड़ते हैं, और जिन्हें आपने जोड़ा है पर जिनके पास अभी आपका कार्ड नहीं है, वे दोस्त बनने तक यहाँ रहते हैं।"
 }
