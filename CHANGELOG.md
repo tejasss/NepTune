@@ -10,6 +10,8 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
 
 ## [Unreleased]
 
+## [1.13.5] - 2026-12-31
+
 - New versions are noticed sooner: within about a quarter of an hour while NepTune is open, and about an hour while
   it's closed, instead of twice a day.
 - Updating no longer fails with a missing file when GitHub is limiting how often it can be asked.
