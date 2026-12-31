@@ -14,7 +14,12 @@ import java.net.Socket
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Request
 
 /**
@@ -48,6 +53,13 @@ object CastServer {
     /** Requests being answered, so stopping can end them too. */
     private val clients = ConcurrentHashMap.newKeySet<Socket>()
     private lateinit var app: Context
+    /** Where addresses are looked up, apart from the request asking, so a request can give up on one. */
+    private val lookups = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /**
+     * How long a song's address may take: longer than the slowest lookup that works (one engine
+     * failing after its fifteen seconds, then the other's walk), but not for good.
+     */
+    internal var lookupLimitMs = 45_000L
 
     /** Starts listening if it isn't; returns the port. */
     @Synchronized
@@ -156,13 +168,32 @@ object CastServer {
     private fun sendWeb(out: OutputStream, source: Source.Web, range: String?, head: Boolean) {
         var fresh = false
         repeat(2) {
-            val (url, extra) = runBlocking { source.open(fresh) }
+            // No address, or none in time, is answered: a closed connection with no reply left the
+            // device guessing, and one that never came left it (and this thread) waiting.
+            val (url, extra) = try {
+                runBlocking {
+                    val asked = fresh
+                    val lookup = lookups.async { source.open(asked) }
+                    withTimeoutOrNull(lookupLimitMs) { lookup.await() } ?: run { lookup.cancel(); null }
+                } ?: throw java.io.IOException("no address within ${lookupLimitMs}ms")
+            } catch (e: Exception) {
+                Log.w(TAG, "no address for a cast song", e)
+                respond(out, "502 Bad Gateway", mapOf("Content-Length" to "0"))
+                return
+            }
             val request = Request.Builder().url(url).apply {
                 extra.forEach { (k, v) -> header(k, v) }
                 if (range != null) header("Range", range)
                 if (head) head()
             }.build()
-            Http.client.newCall(request).execute().use { response ->
+            val answer = try {
+                Http.client.newCall(request).execute()
+            } catch (e: java.io.IOException) {
+                Log.w(TAG, "a cast song's stream didn't answer", e)
+                respond(out, "502 Bad Gateway", mapOf("Content-Length" to "0"))
+                return
+            }
+            answer.use { response ->
                 // An address that's run out gets one fresh try.
                 if (response.code == 403 || response.code == 410) {
                     fresh = true

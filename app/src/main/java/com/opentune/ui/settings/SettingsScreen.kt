@@ -2287,13 +2287,14 @@ private fun settingsSections(
             listOfNotNull(
                 Entry("Show on Discord", "discord rich presence status listening activity profile sign out disconnect") {
                     val who = discord
+                    val problem = discordProblem
                     ServiceRow(
                         ServiceKind.Discord, "Discord",
                         connectedAs = who?.let { com.opentune.i18n.Tr.f("Connected as {0}", it.name) },
                         detail = when {
                             who == null -> "Show the song you play on your Discord profile"
                             !discordOn -> "Off: nothing shows on your profile"
-                            discordProblem != null -> discordProblem!!
+                            problem != null -> problem
                             discordStatus == com.opentune.data.discord.DiscordRpc.Status.Ready -> "Showing what you play on your profile"
                             else -> "Shows what you play on your profile while music plays"
                         },

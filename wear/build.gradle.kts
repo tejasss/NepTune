@@ -1,6 +1,5 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
@@ -14,12 +13,6 @@ val appVersionName = Regex("""versionName = "([^"]+)"""").find(appBuild)!!.group
 val appVersionCode = Regex("""versionCode = (\d+)""").find(appBuild)!!.groupValues[1].toInt()
 
 android {
-    lint {
-        // AGP 8.10's lint can't follow the class hierarchy of classes Kotlin 2.4 compiles, so it
-        // reports every Activity and Service in the manifests as not extending one. Off until the
-        // Android Gradle plugin is moved up; the compiler checks the same thing.
-        disable += "Instantiatable"
-    }
     // The code's package; the app's id below is the phone's.
     namespace = "com.opentune.wear"
     compileSdk = 37
@@ -97,10 +90,10 @@ dependencies {
     implementation("androidx.wear.compose:compose-navigation:1.6.2")
     // Typing or speaking a search on the watch.
     implementation("androidx.wear:wear-input:1.2.0")
-    implementation("androidx.activity:activity-compose:1.9.3")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-    implementation("io.coil-kt.coil3:coil-compose:3.0.4")
-    implementation("io.coil-kt.coil3:coil-network-okhttp:3.0.4")
+    implementation("androidx.activity:activity-compose:1.13.1")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
+    implementation("io.coil-kt.coil3:coil-compose:3.4.0")
+    implementation("io.coil-kt.coil3:coil-network-okhttp:3.4.0")
     // The pairing code on the watch.
     implementation("com.google.zxing:core:3.5.4")
     // The tile, the complication and the ongoing-activity icon on the watch face.

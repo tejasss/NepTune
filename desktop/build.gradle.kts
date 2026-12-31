@@ -344,8 +344,8 @@ dependencies {
     implementation("com.materialkolor:material-kolor:4.0.0")
     implementation("dev.chrisbanes.haze:haze:1.7.1")
 
-    implementation("io.coil-kt.coil3:coil-compose:3.0.4")
-    implementation("io.coil-kt.coil3:coil-network-okhttp:3.0.4")
+    implementation("io.coil-kt.coil3:coil-compose:3.4.0")
+    implementation("io.coil-kt.coil3:coil-network-okhttp:3.4.0")
 
     // FFmpeg (through JavaCV) plays YouTube's Opus stream and any format a source gives,
     // with this system's natives only. JavaCV's other libraries (OpenCV and the rest) aren't needed.

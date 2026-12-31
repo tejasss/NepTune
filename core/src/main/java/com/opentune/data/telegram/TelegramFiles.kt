@@ -1,7 +1,9 @@
 package com.opentune.data.telegram
 
 import java.io.FileNotFoundException
+import java.io.IOException
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Finds a song's file through its messages. File ids last only as long as TDLib's session, so
@@ -36,7 +38,8 @@ class TelegramFiles(private val client: TelegramClient, private val store: Teleg
 /**
  * A Telegram file as the tag reader reads it: by position, each part fetched (and only that
  * part) when it's first asked for, in windows of [window] bytes. Reading more than [budget] in
- * all stops it, so a reader that would walk a whole file can't fetch one.
+ * all stops it, so a reader that would walk a whole file can't fetch one. A part that isn't in
+ * after [limitMs] stops it too, so a connection that has gone doesn't hold the reader for good.
  */
 class TelegramRangeMedia(
     private val client: TelegramClient,
@@ -45,6 +48,7 @@ class TelegramRangeMedia(
     override val size: Long,
     private val budget: Long = 6L * 1024 * 1024,
     private val window: Int = 128 * 1024,
+    private val limitMs: Long = 60_000,
 ) : RangeMedia {
     private var at = -1L
     private var bytes = ByteArray(0)
@@ -58,11 +62,13 @@ class TelegramRangeMedia(
         if (at < 0 || position < at || position >= at + bytes.size) {
             val start = position - position % window
             val length = minOf(window.toLong(), size - start).toInt()
-            if (fetched + length > budget) throw java.io.IOException("Read too much of the file for its tags")
+            if (fetched + length > budget) throw IOException("Read too much of the file for its tags")
             bytes = runBlocking {
-                reader.fetch(fileId, start, length.toLong())
-                client.readPart(fileId, start, length)
-            }
+                withTimeoutOrNull(limitMs) {
+                    reader.fetch(fileId, start, length.toLong())
+                    client.readPart(fileId, start, length)
+                }
+            } ?: throw IOException("Telegram didn't send this part of the file in time")
             at = start
             fetched += length
         }

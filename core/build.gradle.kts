@@ -1,6 +1,5 @@
 plugins {
     id("com.android.library")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
@@ -25,12 +24,6 @@ fun lastFmCredential(name: String): String {
 }
 
 android {
-    lint {
-        // AGP 8.10's lint can't follow the class hierarchy of classes Kotlin 2.4 compiles, so it
-        // reports every Activity and Service in the manifests as not extending one. Off until the
-        // Android Gradle plugin is moved up; the compiler checks the same thing.
-        disable += "Instantiatable"
-    }
     namespace = "com.opentune.core"
     ndkVersion = "27.2.12479018"
     externalNativeBuild {
@@ -64,6 +57,9 @@ android {
         buildConfig = true
     }
     testOptions {
+        // What the tests ran on before Android Gradle plugin 9, which takes compileSdk otherwise:
+        // the oldest Android the app runs on, for the ones that don't name one.
+        targetSdk = 26
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
     }
@@ -110,9 +106,9 @@ dependencies {
     // The models, lyrics parsing and room crypto every app shares (see shared/build.gradle.kts).
     api(project(":shared"))
     // The apps use these types directly too, so they're passed on.
-    api("androidx.core:core-ktx:1.15.0")
-    api("androidx.work:work-runtime-ktx:2.10.1")
-    api("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    api("androidx.core:core-ktx:1.20.0")
+    api("androidx.work:work-runtime-ktx:2.12.0")
+    api("androidx.lifecycle:lifecycle-runtime-ktx:2.10.0")
 
     // ---- Media playback: Media3 / ExoPlayer ----
     api("androidx.media3:media3-exoplayer:1.11.0")

@@ -110,6 +110,31 @@ class CastTest {
     }
 
     /**
+     * A song whose address can't be had, whose address never comes, or whose stream doesn't
+     * answer is refused with a 502, not left with a closed connection or none at all.
+     */
+    @Test fun aSongWithNoAddressIsRefused() {
+        CastServer.start(ApplicationProvider.getApplicationContext<android.content.Context>())
+        val limit = CastServer.lookupLimitMs
+        CastServer.lookupLimitMs = 300
+        try {
+            val http = OkHttpClient()
+            fun ask(open: suspend (Boolean) -> Pair<String, Map<String, String>>): Int {
+                val url = CastServer.publish(CastServer.Source.Web("audio/mp4", open), InetAddress.getLoopbackAddress())
+                return http.newCall(Request.Builder().url(url).build()).execute().use { it.code }
+            }
+            assertEquals(502, ask { throw java.io.IOException("no stream") })
+            assertEquals(502, ask { kotlinx.coroutines.awaitCancellation() })
+            // Nothing listens there.
+            val closed = ServerSocket(0).use { it.localPort }
+            assertEquals(502, ask { "http://127.0.0.1:$closed/" to emptyMap() })
+        } finally {
+            CastServer.lookupLimitMs = limit
+            CastServer.stop()
+        }
+    }
+
+    /**
      * Casting ended: a device still fetching a song (one the phone can no
      * longer tell to stop) loses its stream, rather than playing on alongside
      * the phone.

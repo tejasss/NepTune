@@ -9,7 +9,7 @@ Estimates are in working days for one engineer who knows the codebase, and inclu
 ### Modules and build
 
 - Gradle modules: `:app` (Android phone), `:core` (Android library), `:wear`, `:tv`, `:desktop`. The repo also holds `web/` (web player and browser extension), `site/`, `services/lossless-addon` and `usage-api/` (Cloudflare Workers), `ios/` and `third_party/`.
-- Plugins: AGP 8.10.1, Kotlin 2.4.10, Compose Multiplatform 1.12.2.
+- Plugins: AGP 9.1.1, Kotlin 2.4.10, Compose Multiplatform 1.12.2.
 - There is no Kotlin Multiplatform module. `:desktop` is a plain Kotlin/JVM module that compiles chosen files from `:core` and `:app` straight from their source folders. Two lists in `desktop/build.gradle.kts` name them: `sharedFromCore` (models, HTTP, InnerTube, settings, lyrics, Subsonic, account pairing, and more) and `sharedFromApp` (some UI). Android APIs those files touch are covered by hand-written stand-ins in `desktop/src/shim/java` (for example `android.content.Context` and a `SharedPreferences` backed by `.properties` files) and `desktop/src/shim/kotlin` (Downloads, LocalMusic, Podcasts, Together, StreamResolver and others, mostly empty or reduced).
 - This works, but it is fragile. A shared file that gains an Android import breaks the desktop build. Nothing stops a desktop-only change from drifting from the phone's copy of a shim.
 - Desktop sources: 52 files and about 19,500 lines in `desktop/src/main/kotlin/com/opentune/desktop`, plus 16 test files.

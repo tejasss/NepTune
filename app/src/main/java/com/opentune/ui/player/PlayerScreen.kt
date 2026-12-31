@@ -950,8 +950,9 @@ fun PlayerLayout(
                     Triple(sound.isDefault, isEpisode, paced),
                     label = "remixPill"
                 ) { (normal, episode, pace) ->
-                    if (room != null) {
-                        TogetherPill(room!!, actions.openTogether)
+                    val joined = room
+                    if (joined != null) {
+                        TogetherPill(joined, actions.openTogether)
                     } else if (pace && !episode) {
                         com.opentune.ui.pace.PacePill(actions.openPace)
                     } else if (episode) {

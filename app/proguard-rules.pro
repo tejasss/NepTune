@@ -47,3 +47,8 @@
 # TDLib's JNI library registers its natives on org.drinkless.tdlib.JsonClient by name when it loads,
 # the log handler interface included: all of it stays, or loading fails.
 -keep class org.drinkless.tdlib.** { *; }
+
+# WorkManager's database is made by reflection, from its name. The Room it comes with only asks for
+# the class to stay, and since Android Gradle plugin 9 that no longer means its constructor too:
+# without it every release build fails as WorkManager starts.
+-keep class * extends androidx.room.RoomDatabase { <init>(); }

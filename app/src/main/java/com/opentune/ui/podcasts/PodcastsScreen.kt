@@ -225,8 +225,10 @@ fun PodcastsScreen(contentPadding: PaddingValues, actions: SongActions, onOpenSh
                         }
                     }
                 }
+                // Held here: the row is built later, when a retry may have cleared it.
+                val failed = searchError
                 when {
-                    searchError != null -> item { ErrorState(searchError!!, onRetry = { attempt++ }) }
+                    failed != null -> item { ErrorState(failed, onRetry = { attempt++ }) }
                     pick == null && kind == SearchKind.SHOWS -> {
                         val s = shows
                         if (s == null) items(6) { SongRowPlaceholder() }

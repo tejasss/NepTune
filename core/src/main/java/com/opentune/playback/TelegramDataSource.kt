@@ -14,6 +14,7 @@ import com.opentune.data.telegram.Telegram
 import java.io.IOException
 import java.io.InterruptedIOException
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Plays a song from Telegram (`telegram://<chatId>/<messageId>`) as TDLib fetches it: playback
@@ -35,6 +36,8 @@ class TelegramDataSource(private val streaming: () -> Telegram.Streaming?) : Bas
     private var chunk = ByteArray(0)
     private var chunkAt = 0
     private var opened = false
+    /** How long Telegram may take over one answer: longer than [com.opentune.data.telegram.TelegramFileReader] waits for a part. */
+    internal var limitMs = 45_000L
 
     override fun open(dataSpec: DataSpec): Long {
         uri = dataSpec.uri
@@ -102,9 +105,9 @@ class TelegramDataSource(private val streaming: () -> Telegram.Streaming?) : Bas
         chunk = ByteArray(0)
     }
 
-    /** Runs [block] on this loader thread; a load cancelled by interrupting it stops waiting at once. */
-    private fun <T> blocking(block: suspend () -> T): T = try {
-        runBlocking { block() }
+    /** Runs [block] on this loader thread, for [limitMs] at most; a load cancelled by interrupting it stops waiting at once. */
+    private fun <T : Any> blocking(block: suspend () -> T): T = try {
+        runBlocking { withTimeoutOrNull(limitMs) { block() } } ?: throw IOException("Telegram didn't answer in time")
     } catch (e: InterruptedException) {
         throw InterruptedIOException("Telegram read interrupted")
     } catch (e: IOException) {

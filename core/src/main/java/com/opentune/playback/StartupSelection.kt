@@ -76,6 +76,23 @@ internal class StartupSelection(
     }
 }
 
+/** The choice of stream for each item opened, by the token its address carries (see [startupToken]). Read on the loader's threads too. */
+internal class StartupChoices {
+    private val selections = java.util.concurrent.ConcurrentHashMap<String, StartupSelection>()
+
+    fun begin(token: String, selection: StartupSelection) {
+        selections[token] = selection
+    }
+
+    fun clear() = selections.clear()
+
+    /** The stream chosen for [token], or null while there's none yet. */
+    fun selected(token: String): Uri? = selections[token]?.selected
+
+    /** The stream an item's address stands for, once one has been chosen for it. */
+    fun selectedUri(uri: Uri): Uri = startupToken(uri)?.let(::selected) ?: uri
+}
+
 internal fun startupToken(uri: Uri): String? = if (videoIdOf(uri) != null) uri.getQueryParameter("startup") else null
 internal fun withoutStartup(uri: Uri): Uri = uri.buildUpon().clearQuery().apply {
     uri.queryParameterNames.filterNot { it == "startup" }.forEach { name ->
