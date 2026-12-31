@@ -405,6 +405,14 @@ internal class FriendActions(
 /** How many people it takes before finding one by name is worth a field. */
 private const val SEARCH_ABOVE = 10
 
+/** The two lists: people who are friends, and people one step away from it, whichever of the two has to take it. */
+internal enum class FriendsTab {
+    FRIENDS, PENDING;
+
+    /** Those who added this phone come first: they're waiting for an answer. */
+    fun of(c: Circle): List<Person> = if (this == FRIENDS) c.friends else c.followers + c.following
+}
+
 @Composable
 internal fun FriendsPage(
     circle: Circle,
@@ -413,18 +421,18 @@ internal fun FriendsPage(
     onBack: () -> Unit,
     channels: List<Channel> = emptyList(),
     actions: FriendActions = FriendActions(),
-    startOn: Side = Side.FRIENDS,
+    startOn: FriendsTab = FriendsTab.FRIENDS,
 ) {
-    var side by rememberSaveable { mutableStateOf(startOn) }
+    var tab by rememberSaveable { mutableStateOf(startOn) }
     var query by rememberSaveable { mutableStateOf("") }
     var more by remember { mutableStateOf<Person?>(null) }
-    val all = when (side) { Side.FRIENDS -> circle.friends; Side.FOLLOWERS -> circle.followers; Side.FOLLOWING -> circle.following }
+    val all = remember(circle, tab) { tab.of(circle) }
     val people = remember(all, query) { if (all.size <= SEARCH_ABOVE || query.isBlank()) all else all.filter { it.name.contains(query.trim(), ignoreCase = true) } }
     // Marked until this list is left, so the mark can be read; not as soon as it's drawn.
-    val shown = remember(side) { mutableSetOf<String>() }
+    val shown = remember(tab) { mutableSetOf<String>() }
     SideEffect { all.forEach { if (it.fresh) shown += it.key } }
     val looked by rememberUpdatedState(actions.looked)
-    DisposableEffect(side) { onDispose { if (shown.isNotEmpty()) looked(shown.toList()) } }
+    DisposableEffect(tab) { onDispose { if (shown.isNotEmpty()) looked(shown.toList()) } }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
         item(key = "head") { PageHeader("Friends", onBack = onBack) }
@@ -440,17 +448,16 @@ internal fun FriendsPage(
         }
         items(circle.requests, key = { "wants-${it.key}" }) { p -> RequestCard(p, mine, actions) }
         item(key = "tabs") {
-            PrimaryTabRow(side.ordinal, containerColor = Color.Transparent) {
-                for (s in Side.entries) {
-                    val n = when (s) { Side.FRIENDS -> circle.friends.size; Side.FOLLOWERS -> circle.followers.size; Side.FOLLOWING -> circle.following.size }
-                    val new = when (s) { Side.FRIENDS -> circle.friends; Side.FOLLOWERS -> circle.followers; Side.FOLLOWING -> circle.following }.any { it.fresh }
-                    Tab(side == s, onClick = { side = s; query = "" }, modifier = Modifier.heightIn(min = 48.dp), text = {
+            PrimaryTabRow(tab.ordinal, containerColor = Color.Transparent) {
+                for (t in FriendsTab.entries) {
+                    val here = t.of(circle)
+                    Tab(tab == t, onClick = { tab = t; query = "" }, modifier = Modifier.heightIn(min = 48.dp), text = {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("$n", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                if (new) UpdateDot(Modifier.padding(start = 6.dp).semantics { contentDescription = Tr.t("New") })
+                                Text("${here.size}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                if (here.any { it.fresh }) UpdateDot(Modifier.padding(start = 6.dp).semantics { contentDescription = Tr.t("New") })
                             }
-                            Text(sideName(s), maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false)
+                            Text(if (t == FriendsTab.FRIENDS) "Friends" else "Pending", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false)
                         }
                     })
                 }
@@ -463,7 +470,7 @@ internal fun FriendsPage(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
             )
         }
-        if (all.isEmpty()) item(key = "empty-$side") { Empty(side) }
+        if (all.isEmpty()) item(key = "empty-$tab") { Empty(tab) }
         else if (people.isEmpty()) item(key = "none") { Hint(Tr.t("Nobody here by that name")) }
         items(people, key = { it.key }) { p -> PersonRow(p, mine, actions, onMore = { more = p }, Modifier.animateItem()) }
         if (channels.isNotEmpty()) {
@@ -501,8 +508,6 @@ private fun RowScope.AddAction(label: String, icon: Int, onClick: () -> Unit, pr
     }
 }
 
-private fun sideName(s: Side) = Tr.t(when (s) { Side.FRIENDS -> "Friends"; Side.FOLLOWERS -> "Followers"; Side.FOLLOWING -> "Following" })
-
 @Composable
 private fun Hint(text: String) = Text(
     text, Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 28.dp), textAlign = TextAlign.Center,
@@ -510,15 +515,21 @@ private fun Hint(text: String) = Text(
 )
 
 @Composable
-private fun Empty(side: Side) = Hint(
+private fun Empty(tab: FriendsTab) = Hint(
     Tr.t(
-        when (side) {
-            Side.FRIENDS -> "When you and someone have each other's card, they're here, with how close your tastes are and a blend of both to play. Scan a friend's code to start."
-            Side.FOLLOWERS -> "People who add you show up here, and you can follow them back. Show or send your code to someone."
-            Side.FOLLOWING -> "People you've added who don't have your card yet are here. Share yours, and you're friends."
+        when (tab) {
+            FriendsTab.FRIENDS -> "When you and someone have each other's card, they're here, with how close your tastes are and a blend of both to play. Scan a friend's code to start."
+            FriendsTab.PENDING -> "People who add you, and people you've added who don't have your card yet, wait here until you're friends."
         },
     ),
 )
+
+/** Which of the two did the adding, for someone who isn't a friend yet. */
+internal fun whoAdded(p: Person): String? = when (p.side) {
+    Side.FRIENDS -> null
+    Side.FOLLOWERS -> Tr.t(if (p.fresh) "Just added you" else "Added you")
+    Side.FOLLOWING -> Tr.t("You added them")
+}
 
 /** What's known of what was sent, in a word: never that it came unless their phone said so. */
 internal fun statusOf(p: Person): String? = when {
@@ -527,13 +538,12 @@ internal fun statusOf(p: Person): String? = when {
         Status.UNANSWERED -> Tr.t("Requested · no answer yet")
         else -> Tr.t("Requested")
     }
-    p.side == Side.FOLLOWERS -> Tr.t(if (p.fresh) "Just added you" else "Added you")
+    p.side == Side.FOLLOWERS -> null
     p.status == Status.WAITING -> Tr.t("Waiting to send")
     p.status == Status.SENT -> Tr.t("Sent")
     p.status == Status.DELIVERED -> Tr.t("Delivered")
     p.status == Status.UNANSWERED -> Tr.t("Sent, no answer yet")
     p.status == Status.UNREACHABLE -> Tr.t("Can't be told: older code")
-    p.side == Side.FOLLOWING -> Tr.t("Only you have this match")
     else -> null
 }
 
@@ -557,8 +567,8 @@ private fun PersonRow(p: Person, mine: TasteCard?, actions: FriendActions, onMor
                 if (p.fresh) UpdateDot(Modifier.padding(start = 8.dp).semantics { contentDescription = Tr.t("New") })
             }
             Text(
-                listOfNotNull(percent?.let { Tr.f("{0}% match", it) }, statusOf(p) ?: tastes.ifEmpty { null }).joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (stacked) 4 else 2, overflow = TextOverflow.Ellipsis,
+                listOfNotNull(percent?.let { Tr.f("{0}% match", it) }, whoAdded(p), statusOf(p) ?: tastes.takeIf { p.side == Side.FRIENDS && it.isNotEmpty() }).joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (stacked) 5 else 3, overflow = TextOverflow.Ellipsis,
             )
             if (stacked) RowAction(p, actions)
         }
@@ -613,7 +623,7 @@ private fun RequestCard(p: Person, mine: TasteCard?, actions: FriendActions) {
 private fun PersonSheet(p: Person, actions: FriendActions, onClose: () -> Unit) {
     val follows = p.side != Side.FOLLOWERS
     fun then(what: (Person) -> Unit) = { onClose(); what(p) }
-    FloatingCard(onDismiss = onClose, title = named(p.name), subtitle = statusOf(p)) {
+    FloatingCard(onDismiss = onClose, title = named(p.name), subtitle = listOfNotNull(whoAdded(p), statusOf(p)).joinToString(" · ").ifEmpty { null }) {
         Column(Modifier.fillMaxWidth()) {
             if (p.card != null) MenuRow(ImageVector.vectorResource(AppIcons.Favorite), "See your match", onClick = { onClose(); actions.open(p.key) })
             if (follows && p.reachable && !p.shared) MenuRow(ImageVector.vectorResource(AppIcons.Share), "Share yours", onClick = then(actions.share))

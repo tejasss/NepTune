@@ -4495,10 +4495,7 @@
 "Nobody here by that name": "ਇਸ ਨਾਂ ਦਾ ਇੱਥੇ ਕੋਈ ਨਹੀਂ ਹੈ",
 "Blocked": "ਬਲੌਕ ਕੀਤੇ",
 "Tap to unblock": "ਅਨਬਲੌਕ ਕਰਨ ਲਈ ਟੈਪ ਕਰੋ",
-"Followers": "ਫਾਲੋਅਰ",
 "When you and someone have each other's card, they're here, with how close your tastes are and a blend of both to play. Scan a friend's code to start.": "ਜਦੋਂ ਤੁਹਾਡੇ ਅਤੇ ਕਿਸੇ ਕੋਲ ਇੱਕ-ਦੂਜੇ ਦਾ ਕਾਰਡ ਹੁੰਦਾ ਹੈ, ਤਾਂ ਉਹ ਇੱਥੇ ਦਿਸਦੇ ਹਨ, ਨਾਲ ਤੁਹਾਡੀ ਪਸੰਦ ਕਿੰਨੀ ਮਿਲਦੀ ਹੈ ਅਤੇ ਚਲਾਉਣ ਲਈ ਦੋਹਾਂ ਦਾ ਮਿਸ਼ਰਣ। ਸ਼ੁਰੂ ਕਰਨ ਲਈ ਦੋਸਤ ਦਾ ਕੋਡ ਸਕੈਨ ਕਰੋ।",
-"People who add you show up here, and you can follow them back. Show or send your code to someone.": "ਜੋ ਲੋਕ ਤੁਹਾਨੂੰ ਜੋੜਦੇ ਹਨ ਉਹ ਇੱਥੇ ਦਿਸਦੇ ਹਨ, ਅਤੇ ਤੁਸੀਂ ਉਨ੍ਹਾਂ ਨੂੰ ਵਾਪਸ ਫਾਲੋ ਕਰ ਸਕਦੇ ਹੋ। ਕਿਸੇ ਨੂੰ ਆਪਣਾ ਕੋਡ ਦਿਖਾਓ ਜਾਂ ਭੇਜੋ।",
-"People you've added who don't have your card yet are here. Share yours, and you're friends.": "ਜਿਨ੍ਹਾਂ ਨੂੰ ਤੁਸੀਂ ਜੋੜਿਆ ਹੈ ਪਰ ਜਿਨ੍ਹਾਂ ਕੋਲ ਹਾਲੇ ਤੁਹਾਡਾ ਕਾਰਡ ਨਹੀਂ, ਉਹ ਇੱਥੇ ਹਨ। ਆਪਣਾ ਕਾਰਡ ਸਾਂਝਾ ਕਰੋ, ਅਤੇ ਤੁਸੀਂ ਦੋਸਤ ਬਣ ਜਾਓਗੇ।",
 "Requested · waiting to send": "ਬੇਨਤੀ ਕੀਤੀ · ਭੇਜਣਾ ਬਾਕੀ",
 "Requested · no answer yet": "ਬੇਨਤੀ ਕੀਤੀ · ਹਾਲੇ ਜਵਾਬ ਨਹੀਂ",
 "Requested": "ਬੇਨਤੀ ਕੀਤੀ",
@@ -4509,7 +4506,6 @@
 "Delivered": "ਪਹੁੰਚ ਗਿਆ",
 "Sent, no answer yet": "ਭੇਜਿਆ, ਹਾਲੇ ਜਵਾਬ ਨਹੀਂ",
 "Can't be told: older code": "ਦੱਸਿਆ ਨਹੀਂ ਜਾ ਸਕਦਾ: ਪੁਰਾਣਾ ਕੋਡ",
-"Only you have this match": "ਇਹ ਮੈਚ ਸਿਰਫ਼ ਤੁਹਾਡੇ ਕੋਲ ਹੈ",
 "More for {0}": "{0} ਲਈ ਹੋਰ ਵਿਕਲਪ",
 "Resend": "ਦੁਬਾਰਾ ਭੇਜੋ",
 "Follow back": "ਵਾਪਸ ਫਾਲੋ ਕਰੋ",
@@ -4520,5 +4516,8 @@
 "1 new": "1 ਨਵਾਂ",
 "{0} new": "{0} ਨਵੇਂ",
 "1 friend": "1 ਦੋਸਤ",
-"{0} friends": "{0} ਦੋਸਤ"
+"{0} friends": "{0} ਦੋਸਤ",
+"Pending": "ਬਾਕੀ",
+"You added them": "ਤੁਸੀਂ ਇਨ੍ਹਾਂ ਨੂੰ ਜੋੜਿਆ",
+"People who add you, and people you've added who don't have your card yet, wait here until you're friends.": "ਜੋ ਲੋਕ ਤੁਹਾਨੂੰ ਜੋੜਦੇ ਹਨ, ਅਤੇ ਜਿਨ੍ਹਾਂ ਨੂੰ ਤੁਸੀਂ ਜੋੜਿਆ ਹੈ ਪਰ ਜਿਨ੍ਹਾਂ ਕੋਲ ਹਾਲੇ ਤੁਹਾਡਾ ਕਾਰਡ ਨਹੀਂ, ਉਹ ਦੋਸਤ ਬਣਨ ਤੱਕ ਇੱਥੇ ਰਹਿੰਦੇ ਹਨ।"
 }

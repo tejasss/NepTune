@@ -4495,10 +4495,7 @@
 "Nobody here by that name": "Tidak ada yang bernama itu di sini",
 "Blocked": "Diblokir",
 "Tap to unblock": "Ketuk untuk membuka blokir",
-"Followers": "Pengikut",
 "When you and someone have each other's card, they're here, with how close your tastes are and a blend of both to play. Scan a friend's code to start.": "Saat Anda dan seseorang saling punya kartu, dia ada di sini, dengan seberapa dekat selera kalian dan campuran keduanya untuk diputar. Pindai kode teman untuk memulai.",
-"People who add you show up here, and you can follow them back. Show or send your code to someone.": "Orang yang menambahkan Anda muncul di sini, dan Anda bisa mengikuti mereka balik. Tunjukkan atau kirim kode Anda ke seseorang.",
-"People you've added who don't have your card yet are here. Share yours, and you're friends.": "Orang yang Anda tambahkan dan belum punya kartu Anda ada di sini. Bagikan kartu Anda, dan kalian berteman.",
 "Requested · waiting to send": "Diminta · menunggu dikirim",
 "Requested · no answer yet": "Diminta · belum ada jawaban",
 "Requested": "Diminta",
@@ -4509,7 +4506,6 @@
 "Delivered": "Sampai",
 "Sent, no answer yet": "Terkirim, belum ada jawaban",
 "Can't be told: older code": "Tidak bisa diberi tahu: kode lama",
-"Only you have this match": "Hanya Anda yang punya kecocokan ini",
 "More for {0}": "Lainnya untuk {0}",
 "Resend": "Kirim ulang",
 "Follow back": "Ikuti balik",
@@ -4520,5 +4516,8 @@
 "1 new": "1 baru",
 "{0} new": "{0} baru",
 "1 friend": "1 teman",
-"{0} friends": "{0} teman"
+"{0} friends": "{0} teman",
+"Pending": "Tertunda",
+"You added them": "Anda menambahkannya",
+"People who add you, and people you've added who don't have your card yet, wait here until you're friends.": "Orang yang menambahkan Anda, dan orang yang Anda tambahkan tetapi belum punya kartu Anda, menunggu di sini sampai kalian berteman."
 }

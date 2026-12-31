@@ -4495,10 +4495,7 @@
 "Nobody here by that name": "Ninguém aqui com esse nome",
 "Blocked": "Bloqueados",
 "Tap to unblock": "Toque para desbloquear",
-"Followers": "Seguidores",
 "When you and someone have each other's card, they're here, with how close your tastes are and a blend of both to play. Scan a friend's code to start.": "Quando você e alguém têm o cartão um do outro, a pessoa aparece aqui, com o quanto seus gostos são parecidos e uma mistura dos dois para ouvir. Escaneie o código de um amigo para começar.",
-"People who add you show up here, and you can follow them back. Show or send your code to someone.": "Quem adiciona você aparece aqui, e você pode seguir de volta. Mostre ou envie seu código para alguém.",
-"People you've added who don't have your card yet are here. Share yours, and you're friends.": "Aqui estão as pessoas que você adicionou e que ainda não têm seu cartão. Compartilhe o seu e vocês serão amigos.",
 "Requested · waiting to send": "Solicitado · aguardando envio",
 "Requested · no answer yet": "Solicitado · ainda sem resposta",
 "Requested": "Solicitado",
@@ -4509,7 +4506,6 @@
 "Delivered": "Entregue",
 "Sent, no answer yet": "Enviado, ainda sem resposta",
 "Can't be told: older code": "Não dá para avisar: código antigo",
-"Only you have this match": "Só você tem esta compatibilidade",
 "More for {0}": "Mais opções para {0}",
 "Resend": "Reenviar",
 "Follow back": "Seguir de volta",
@@ -4520,5 +4516,8 @@
 "1 new": "1 novidade",
 "{0} new": "{0} novidades",
 "1 friend": "1 amigo",
-"{0} friends": "{0} amigos"
+"{0} friends": "{0} amigos",
+"Pending": "Pendentes",
+"You added them": "Você adicionou",
+"People who add you, and people you've added who don't have your card yet, wait here until you're friends.": "Quem adiciona você e quem você adicionou mas ainda não tem seu cartão espera aqui até vocês serem amigos."
 }

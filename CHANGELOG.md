@@ -10,6 +10,9 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
 
 ## [Unreleased]
 
+- Friends is simpler: two lists instead of three. Friends are people you've both shared cards with, and
+  Pending is everyone else, saying who added whom and what to tap next.
+
 ## [1.13.1] - 2026-12-31
 
 - Friends: see who added you. When someone scans your Taste Match code you find them under Followers and

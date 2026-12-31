@@ -4495,10 +4495,7 @@
 "Nobody here by that name": "لا أحد هنا بهذا الاسم",
 "Blocked": "المحظورون",
 "Tap to unblock": "انقر لإلغاء الحظر",
-"Followers": "المتابعون",
 "When you and someone have each other's card, they're here, with how close your tastes are and a blend of both to play. Scan a friend's code to start.": "عندما تكون لديك بطاقة شخص ولديه بطاقتك، يظهر هنا مع مدى تقارب ذوقيكما ومزيج منهما للاستماع. امسح رمز صديق للبدء.",
-"People who add you show up here, and you can follow them back. Show or send your code to someone.": "يظهر هنا من يضيفك، ويمكنك متابعته أيضًا. اعرض رمزك على شخص أو أرسله إليه.",
-"People you've added who don't have your card yet are here. Share yours, and you're friends.": "هنا من أضفتهم وليست لديهم بطاقتك بعد. شارك بطاقتك لتصبحوا أصدقاء.",
 "Requested · waiting to send": "تم الطلب · في انتظار الإرسال",
 "Requested · no answer yet": "تم الطلب · لا رد بعد",
 "Requested": "تم الطلب",
@@ -4509,7 +4506,6 @@
 "Delivered": "وصل",
 "Sent, no answer yet": "أُرسل، لا رد بعد",
 "Can't be told: older code": "لا يمكن إبلاغه: رمز قديم",
-"Only you have this match": "هذا التوافق لديك وحدك",
 "More for {0}": "المزيد عن {0}",
 "Resend": "إعادة الإرسال",
 "Follow back": "متابعة أيضًا",
@@ -4520,5 +4516,8 @@
 "1 new": "جديد واحد",
 "{0} new": "الجديد: {0}",
 "1 friend": "صديق واحد",
-"{0} friends": "الأصدقاء: {0}"
+"{0} friends": "الأصدقاء: {0}",
+"Pending": "قيد الانتظار",
+"You added them": "أنت أضفته",
+"People who add you, and people you've added who don't have your card yet, wait here until you're friends.": "من يضيفك، ومن أضفتهم وليست لديهم بطاقتك بعد، ينتظرون هنا حتى تصبحوا أصدقاء."
 }
