@@ -120,13 +120,13 @@ internal object TasteMail {
         val card: TasteCard? = null,
         /** For an [Type.ACK], the message that came. */
         val about: String = "",
-        /** False only for a card from version 1.13, which didn't sign them. */
+        /** False only for a card from version 1.13.0, which didn't sign them. */
         val signed: Boolean = true,
     )
 
     /**
      * [message] as text to [seal]: a small signed object, or for a card its code with the
-     * signature after it, where 1.13 (which reads a bare code and nothing else) stops reading.
+     * signature after it, where 1.13.0 (which reads a bare code and nothing else) stops reading.
      */
     fun write(message: Message, privateKey: String, to: String): String {
         val me = privateKey.hexToBytes()
@@ -152,7 +152,7 @@ internal object TasteMail {
     /**
      * What [text] says, for the owner of the public key [me]; null when it isn't a message, isn't
      * from who it says, was meant for someone else, was changed on the way, or is past its time.
-     * [sentAt] is the envelope's own time, all there is to go by for a card from 1.13.
+     * [sentAt] is the envelope's own time, all there is to go by for a card from 1.13.0.
      */
     fun read(text: String, me: String, sentAt: Long, now: Long = System.currentTimeMillis()): Message? = runCatching {
         if (text.startsWith("{")) readTyped(text, me, now) else readCard(text, me, sentAt, now)

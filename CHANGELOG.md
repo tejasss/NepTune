@@ -16,6 +16,8 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
   waiting to send, sent, delivered or requested. You can unfollow, remove a follower or block someone.
 - Adding someone now sends them your name, so they know who it was. NepTune shows you the name before the
   first time it's sent. Your artists, genres and songs still go to someone only when you tap Share.
+- Podcasts and audiobooks no longer crash when you retry after an error, and casting, Telegram music and
+  lyric videos give up with an error when something stops answering, rather than waiting for good.
 
 ## [1.13.0] - 2026-12-31
 

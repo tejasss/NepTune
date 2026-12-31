@@ -111,11 +111,11 @@ object TasteMatches {
         val mailKey: String? = null,
         /** When someone was last given a way to write here (a code shown or sent, a message): how long an answer may come. */
         val givenAt: Long = 0,
-        /** Up to 1.13, the friends this phone's card was still to go to. Read once, then [mail] holds them. */
+        /** Up to 1.13.0, the friends this phone's card was still to go to. Read once, then [mail] holds them. */
         val outbox: List<Int> = emptyList(),
         /** Mail already dealt with, which the relays give again until it runs out. */
         val seen: List<String> = emptyList(),
-        // ---- Since 1.14 ----
+        // ---- Since 1.13.1 ----
         /** 2 once this version has read it. */
         val version: Int = 0,
         val followers: List<TasteFollower> = emptyList(),
@@ -148,7 +148,7 @@ object TasteMatches {
         UNREACHABLE,
         /** Not out yet: there's been no connection. */
         WAITING,
-        /** Left with the relays. Whether it came isn't known (a friend on 1.13 never says). */
+        /** Left with the relays. Whether it came isn't known (a friend on 1.13.0 never says). */
         SENT,
         /** Their phone said it came. */
         DELIVERED,
@@ -229,7 +229,7 @@ object TasteMatches {
         TasteMailbox.init()
     }
 
-    /** A file from 1.13 or older, with its waiting cards as messages; the same [read] otherwise. */
+    /** A file from 1.13.0 or older, with its waiting cards as messages; the same [read] otherwise. */
     private fun upgraded(read: Doc, sendWaiting: Boolean): Doc {
         if (read.version >= VERSION) return read
         val waiting = read.outbox.toSet()
@@ -607,7 +607,7 @@ object TasteMatches {
         val card = m.card ?: return null
         if (card.id == id || !card.enough || card.mail != m.from) return null
         val before = friends.firstOrNull { it.key == m.from }
-        // 1.13 didn't sign its cards, so anyone could have written this one: never for someone known to sign.
+        // 1.13.0 didn't sign its cards, so anyone could have written this one: never for someone known to sign.
         val known = followers.firstOrNull { it.key == m.from }
         if (!m.signed && (before?.signs == true || known?.signs == true)) return null
         if (before == null && (friends.size >= MAX_FRIENDS || friends.any { it.card?.id == card.id })) return null
