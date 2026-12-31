@@ -15,6 +15,8 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
 - Updates are harder to miss: tapping the notification opens the update straight away, and one you said Not now to
   is offered again after three days. They're still up to you.
 
+## [1.13.5] - 2026-12-31
+
 - New versions are noticed sooner: within about a quarter of an hour while NepTune is open, and about an hour while
   it's closed, instead of twice a day.
 - Updating no longer fails with a missing file when GitHub is limiting how often it can be asked.
