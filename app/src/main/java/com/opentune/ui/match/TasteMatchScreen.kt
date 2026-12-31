@@ -567,7 +567,7 @@ private fun rememberNotifySwitch(): (Boolean) -> Unit {
         scope.launch {
             try {
                 when (FriendPush.turnOn(context.applicationContext)) {
-                    FriendPush.Result.ON -> Pills.done(Tr.t("You'll be notified about friends"), context)
+                    FriendPush.Result.ON -> { Pills.done(Tr.t("You'll be notified about friends"), context); com.opentune.push.UpdatePush.visit(context) }
                     FriendPush.Result.NO_GOOGLE -> Pills.error(Tr.t("Couldn't turn it on. It needs Google Play services and a connection."), context)
                     FriendPush.Result.NO_SERVER -> Pills.error(Tr.t("Couldn't reach NepTune's server. Check your connection and try again."), context)
                 }
@@ -581,7 +581,7 @@ private fun rememberNotifySwitch(): (Boolean) -> Unit {
     }
     return { on ->
         when {
-            !on -> scope.launch { FriendPush.turnOff() }
+            !on -> scope.launch { FriendPush.turnOff(); com.opentune.push.UpdatePush.visit(context) }
             NewReleases.canNotify(context) -> turnOn()
             else -> ask.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }

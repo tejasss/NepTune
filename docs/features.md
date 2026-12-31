@@ -396,13 +396,16 @@ Everything NepTune does, in detail. The short version is in the [README](../READ
 - **Export and import** of settings, history, likes and playlists as JSON.
 - **Updates in the app.** NepTune looks for a new release whenever it comes to the
   front and while it's open, at most every quarter of an hour, and about once an hour in the
-  background, with a notification when there is one (or whenever you ask). It asks
+  background, with a notification when there is one (or whenever you ask). "Notify me the moment it's out"
+  has the server send word through Google's push service as a release is published; it goes
+  with friend notifications until you set it, and is off otherwise. A check asks
   NepTune's server, which looks on GitHub every few minutes for everyone. Without that it reads
   the release list on the project's website, then asks GitHub's API, and when that's over its hourly limit, which happens often on
   mobile data where many phones share one address, it reads the releases page instead.
   It downloads the APK, checks it against the release's SHA256SUMS and hands it to
   Android's installer, which on Android 12 and newer usually doesn't ask again after the first time;
-  a notification says when it's in. Updates are optional unless a release is marked critical. Android only installs an update signed with the same
+  a notification says when it's in. Updates are optional unless a release is marked critical;
+  Not now puts one off for three days. Android only installs an update signed with the same
   key as the installed app.
 
 ## Look and feel

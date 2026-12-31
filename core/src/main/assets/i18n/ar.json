@@ -4568,5 +4568,7 @@
 "Couldn't turn it on. It needs Google Play services and a connection.": "تعذّر التفعيل. يتطلب خدمات Google Play واتصالًا.",
 "Allow notifications for NepTune in your phone's settings first": "اسمح أولًا بإشعارات NepTune في إعدادات هاتفك",
 "Keep your data safe, or bring it to a new phone": "احفظ بياناتك بأمان، أو انقلها إلى هاتف جديد",
-"Bring your data here from another phone's online backup": "أحضر بياناتك إلى هنا من نسخة هاتف آخر عبر الإنترنت"
+"Bring your data here from another phone's online backup": "أحضر بياناتك إلى هنا من نسخة هاتف آخر عبر الإنترنت",
+"Notify me the moment it's out": "إشعاري فور صدوره",
+"Google's push service brings the word. Without it, NepTune looks about once an hour": "تنقل خدمة Google الخبر. من دونها يتحقق NepTune مرة كل ساعة تقريبًا"
 }

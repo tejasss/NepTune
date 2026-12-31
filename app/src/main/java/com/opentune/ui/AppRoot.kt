@@ -218,6 +218,17 @@ fun AppRoot(vm: PlayerViewModel) {
             }
         }
     }
+    // Its notification was tapped, or the server just told of it: offered at once, whatever was put off.
+    val offerNow by com.opentune.data.UpdateCheck.offerNow.collectAsState()
+    LaunchedEffect(offerNow) {
+        if (!offerNow) return@LaunchedEffect
+        val told = com.opentune.data.UpdateCheck.pending.value
+        // What's new in it, if that can be had soon.
+        val full = if (told == null || told.notes.isNotBlank()) told
+        else kotlinx.coroutines.withTimeoutOrNull(3_000) { (com.opentune.data.UpdateCheck.checkNow(appContext) as? com.opentune.data.UpdateCheck.Result.Newer)?.release } ?: told
+        if (update == null) update = full
+        com.opentune.data.UpdateCheck.offered()
+    }
     // After an update, once: what's changed.
     var whatsNew by remember { mutableStateOf<List<Pair<String, List<com.opentune.ui.components.WhatsNew.Note>>>>(emptyList()) }
     LaunchedEffect(Unit) { whatsNew = com.opentune.ui.components.WhatsNew.due(appContext, com.opentune.BuildConfig.VERSION_NAME) }

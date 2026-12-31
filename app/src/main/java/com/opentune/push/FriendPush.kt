@@ -1,6 +1,5 @@
 package com.opentune.push
 
-import android.app.ActivityManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -8,12 +7,7 @@ import android.content.Context
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import com.google.android.gms.tasks.Task
-import com.google.firebase.FirebaseApp
-import com.google.firebase.FirebaseOptions
 import com.google.firebase.messaging.FirebaseMessaging
-import com.google.firebase.messaging.FirebaseMessagingService
-import com.google.firebase.messaging.RemoteMessage
 import com.opentune.core.R
 import com.opentune.data.AppHooks
 import com.opentune.data.match.TasteMailbox
@@ -29,14 +23,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 /**
  * Notifications when a friend adds this phone, asks for its card or sends theirs, with the app closed.
@@ -66,7 +56,7 @@ object FriendPush {
         saved = runCatching { json.decodeFromString<Saved>(file!!.readText()) }.getOrDefault(Saved())
         show()
         // Before anything of Firebase's runs: a message can be what started the app.
-        if (saved.on) start(context)
+        if (saved.on) Firebase.start(context)
     }
 
     private fun show() { _on.value = saved.on; _offer.value = !saved.on && !saved.asked }
@@ -76,19 +66,10 @@ object FriendPush {
         file?.let { f -> runCatching { val t = File(f.path + ".tmp"); t.writeText(json.encodeToString(Saved.serializer(), s)); t.renameTo(f) } }
     }
 
-    private fun start(context: Context) {
-        if (FirebaseApp.getApps(context).isEmpty()) FirebaseApp.initializeApp(
-            context,
-            // What every copy of the app says it is, not a secret: Google goes by the app's package too.
-            FirebaseOptions.Builder().setProjectId("neptune-9ddb9").setGcmSenderId("1002628920111")
-                .setApplicationId("1:1002628920111:android:2c53c020ef127fff1d67da").setApiKey("AIzaSyBdvDwtwnVkexAxVu2_splu4dpi2qF4Rsw").build(),
-        )
-    }
-
     fun notNow() = keep(saved.copy(asked = true))
 
     suspend fun turnOn(context: Context): Result {
-        start(context)
+        Firebase.start(context)
         val token = token() ?: return Result.NO_GOOGLE
         if (!tell(token, on = true)) return Result.NO_SERVER
         keep(Saved(on = true, asked = true, token = token, key = TasteMatches.publicKey(), at = System.currentTimeMillis()))
@@ -100,7 +81,11 @@ object FriendPush {
         val token = saved.token
         keep(Saved(asked = true))
         if (token.isNotEmpty()) tell(token, on = false)
-        runCatching { withTimeoutOrNull(WAIT_MS) { FirebaseMessaging.getInstance().deleteToken().await() } }.onFailure { if (it is CancellationException) throw it }
+        // Google forgets this phone altogether, unless it's still to hear of updates.
+        if (!UpdatePush.on.value) {
+            runCatching { withTimeoutOrNull(WAIT_MS) { FirebaseMessaging.getInstance().deleteToken().await() } }.onFailure { if (it is CancellationException) throw it }
+            UpdatePush.forgotten()
+        }
     }
 
     /** As the app opens: once a week, or when this phone's mail key or its token has changed. */
@@ -125,17 +110,6 @@ object FriendPush {
     } catch (e: Exception) {
         Log.w(TAG, "No token", e)
         null
-    }
-
-    private suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { c ->
-        addOnCompleteListener { t ->
-            val e = t.exception
-            when {
-                e != null -> c.resumeWithException(e)
-                t.isCanceled -> c.cancel()
-                else -> c.resume(t.result)
-            }
-        }
     }
 
     // ---- Showing them ----
@@ -164,26 +138,10 @@ object FriendPush {
         }
     }
 
-    /** With the app on screen it says so itself. */
-    internal fun onScreen(): Boolean = ActivityManager.RunningAppProcessInfo().also(ActivityManager::getMyMemoryState).importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
-
     private val json = Json { ignoreUnknownKeys = true }
     private const val TAG = "FriendPush"
     private const val CHANNEL = "friends"
     private const val MOST = 5
     private const val WAIT_MS = 15_000L
     private const val WEEK_MS = 7 * 86_400_000L
-}
-
-/** Where Google hands the message over. It has about twenty seconds, on a thread of its own. */
-class FriendPushService : FirebaseMessagingService() {
-    override fun onMessageReceived(message: RemoteMessage) {
-        if (!FriendPush.on.value) return
-        val arrivals = runBlocking { TasteMailbox.fetch(FETCH_MS) }
-        if (!FriendPush.onScreen()) FriendPush.notify(this, arrivals)
-    }
-
-    override fun onNewToken(token: String) = FriendPush.newToken(token)
-
-    private companion object { const val FETCH_MS = 10_000L }
 }
