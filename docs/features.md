@@ -189,6 +189,14 @@ Everything NepTune does, in detail. The short version is in the [README](../READ
   you see the same. Everything is in the code itself, so there's no account and no server, and
   it never says when or how many times you played something. Songs and artists you've hidden
   stay out of it.
+- **Pace mode.** Songs in step with a walk or a run (Settings › Playback › Pace mode, or the player's "…").
+  The pace is the steps your phone counts, or one you set. Each song is sped up or slowed down
+  by up to 8 % to meet it, at its own pitch: a step to each beat, two to each, or one to every
+  other. Songs too far off, or without a clear beat, play as they are. Songs that fit are moved
+  up the queue (songs you queued yourself stay where they are), and Play songs sets off with
+  your own favourites. The pace holds through a stop at the lights and moves once your steps
+  settle somewhere new. It waits while you're in a room or casting, and bit-perfect output takes
+  no change of speed. Steps are only counted while music plays, and are never kept or sent.
 - **Picks up where you left off.** The queue, song and position come back
   at launch, paused, without fetching anything until you press play.
 - **Home-screen widget.** Cover, title and artist, with previous,

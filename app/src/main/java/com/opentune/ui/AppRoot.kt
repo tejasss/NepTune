@@ -880,6 +880,7 @@ fun AppRoot(vm: PlayerViewModel) {
                                 contentPadding = content,
                                 onBack = { nav.popBackStack() },
                                 onOpenEqualizer = { pages.open("equalizer") },
+                                onOpenPace = { pages.open("pace") },
                                 onOpenReplay = { pages.open("replay") },
                                 onOpenWrapped = { pages.open("wrapped") },
                                 onSignIn = { pages.open("login") },
@@ -991,6 +992,7 @@ fun AppRoot(vm: PlayerViewModel) {
                             com.opentune.ui.match.TasteFriendScreen(e.arguments?.getInt("id") ?: 0, content, actions, onBack = { if (nav.currentBackStackEntry == e) nav.popBackStack() },
                                 onOpenPlaylist = { copy -> pages.open("playlist/${Uri.encode(copy)}") })
                         }
+                        page("pace") { com.opentune.ui.pace.PaceScreen(content, actions, onBack = { nav.popBackStack() }) }
                         page("server") { ServerScreen(content, actions, serverNav, onBack = { nav.popBackStack() }) }
                         page("telegram") {
                             com.opentune.ui.telegram.TelegramScreen(content, onBack = { nav.popBackStack() },
@@ -1175,6 +1177,7 @@ fun AppRoot(vm: PlayerViewModel) {
                         vm,
                         onCollapse = { paneCollapsed = true },
                         onTogether = { nav.navigate("together") },
+                        onPace = { nav.navigate("pace") },
                         onEqualizer = { nav.navigate("equalizer") },
                         onDevices = { nav.navigate("connect") },
                         docked = true,
@@ -1206,6 +1209,7 @@ fun AppRoot(vm: PlayerViewModel) {
                     onCollapse = { playerOpen = false },
                     onCovering = { still = it },
                     onTogether = { fromPlayer { nav.navigate("together") } },
+                    onPace = { fromPlayer { nav.navigate("pace") } },
                     onEqualizer = { fromPlayer { nav.navigate("equalizer") } },
                     onDevices = { fromPlayer { nav.navigate("connect") } },
                 )

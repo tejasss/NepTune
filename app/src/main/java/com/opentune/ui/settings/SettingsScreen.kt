@@ -153,6 +153,7 @@ fun SettingsScreen(
     contentPadding: PaddingValues,
     onBack: () -> Unit,
     onOpenEqualizer: () -> Unit,
+    onOpenPace: () -> Unit = {},
     onOpenReplay: () -> Unit,
     onOpenWrapped: () -> Unit = {},
     onSignIn: () -> Unit = {},
@@ -177,7 +178,7 @@ fun SettingsScreen(
     val signedIn by AccountStore.signedIn.collectAsState()
     val account by AccountStore.account.collectAsState()
     val updatePending = com.opentune.ui.components.updatePending()
-    val sections = settingsSections(onOpenEqualizer, onOpenReplay, onOpenWrapped, onSignIn, onOpenDownloads, onOpenSpotify, onOpenDevices, onOpenDiscord, onOpenConnect, onOpenTelegram, onOpenAmazonImport = { amazonImportHelp = true })
+    val sections = settingsSections(onOpenEqualizer, onOpenPace, onOpenReplay, onOpenWrapped, onSignIn, onOpenDownloads, onOpenSpotify, onOpenDevices, onOpenDiscord, onOpenConnect, onOpenTelegram, onOpenAmazonImport = { amazonImportHelp = true })
     val placed = remember(sections) { place(sections) }
     var sourcesOpen by rememberSaveable { mutableStateOf(false) }
     if (sourcesOpen) AudioAddonsSheet { sourcesOpen = false }
@@ -508,6 +509,7 @@ private fun place(sections: List<Section>): List<Placed> {
 @Composable
 private fun settingsSections(
     onOpenEqualizer: () -> Unit,
+    onOpenPace: () -> Unit,
     onOpenReplay: () -> Unit,
     onOpenWrapped: () -> Unit,
     onSignIn: () -> Unit,
@@ -1343,6 +1345,9 @@ private fun settingsSections(
                 },
                 Entry("Equalizer", "eq bands tone balance bass treble") {
                     NavRow("Equalizer", onOpenEqualizer, summary = "Fifteen bands, tone and balance", icon = ImageVector.vectorResource(AppIcons.Equalizer))
+                },
+                Entry("Pace mode", "run running walk steps cadence tempo bpm jog workout") {
+                    NavRow("Pace mode", onOpenPace, summary = "Songs in step with your walk or run", icon = ImageVector.vectorResource(AppIcons.Speed))
                 },
                 Entry("Autoplay", "radio continue") {
                     ToggleRow("Autoplay", pb.autoplay, AppSettings::setAutoplay, summary = "Keep playing similar songs when the queue ends", icon = ImageVector.vectorResource(AppIcons.PlaylistPlay))

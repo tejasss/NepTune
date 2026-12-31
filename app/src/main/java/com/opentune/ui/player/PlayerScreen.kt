@@ -216,6 +216,7 @@ class PlayerActions(
     val collapse: () -> Unit,
     val moveIndex: (Int, Int) -> Unit = { _, _ -> },
     val openTogether: () -> Unit = {},
+    val openPace: () -> Unit = {},
     val openEqualizer: () -> Unit = {},
     /** Settings › Your devices (Connect). */
     val openDevices: () -> Unit = {},
@@ -234,6 +235,7 @@ fun PlayerScreen(
     /** True while the player sits fully open, not being dragged down. */
     onCovering: (Boolean) -> Unit = {},
     onTogether: () -> Unit = {},
+    onPace: () -> Unit = {},
     onEqualizer: () -> Unit = {},
     onDevices: () -> Unit = {},
     /** Docked beside the page on a large screen; see [PlayerLayout]. */
@@ -287,6 +289,7 @@ fun PlayerScreen(
             collapse = onCollapse,
             moveIndex = vm::moveQueueItem,
             openTogether = onTogether,
+            openPace = onPace,
             openEqualizer = onEqualizer,
             openDevices = onDevices,
             setVideoMode = vm::setVideoMode,
@@ -942,12 +945,15 @@ fun PlayerLayout(
             // "Playing from", whose room it is, or the remix pill.
             val statusLine: @Composable () -> Unit = {
                 val room by Together.room.collectAsState()
+                val paced by com.opentune.playback.pace.PaceMode.on.collectAsState()
                 AnimatedContent(
-                    sound.isDefault to isEpisode,
+                    Triple(sound.isDefault, isEpisode, paced),
                     label = "remixPill"
-                ) { (normal, episode) ->
+                ) { (normal, episode, pace) ->
                     if (room != null) {
                         TogetherPill(room!!, actions.openTogether)
+                    } else if (pace && !episode) {
+                        com.opentune.ui.pace.PacePill(actions.openPace)
                     } else if (episode) {
                         AssistChip(
                             onClick = { showSpeed = true },
@@ -2748,6 +2754,10 @@ fun PlayerLayout(
                             ImageVector.vectorResource(AppIcons.GraphicEq),
                             "Remix"
                         ) { close(); showRemix = true }
+                        if (!isEpisode) MenuRow(
+                            ImageVector.vectorResource(AppIcons.Speed),
+                            "Pace mode"
+                        ) { close(); actions.openPace() }
                     },
                     end = { close ->
                         MenuRow(ImageVector.vectorResource(AppIcons.BugReport), "Copy log") {
