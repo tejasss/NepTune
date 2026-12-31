@@ -24,11 +24,13 @@ You need JDK 17 or newer (CI uses 21) and an Android SDK with platform 37
 
 ## CI and releases
 
-There are two workflows. `.github/workflows/android-release.yml` reads the
+There is one workflow. `.github/workflows/android-release.yml` reads the
 commit messages pushed to main, and when one calls for a release (`feat`, `fix`
 and so on, see `scripts/next-version.sh`) it bumps the version, builds a signed
 universal APK without TDLib and publishes it as a GitHub release.
-`.github/workflows/pages.yml` publishes the website and web player. Tests and
+Once that has succeeded, the same run publishes the website and web player; a
+push with no release leaves the site alone. To publish only the site, run the
+workflow by hand from the Actions tab when nothing is waiting to be released. Tests and
 lint don't run on GitHub; run them locally before pushing. Release signing needs
 the repository secrets `OPENTUNE_KEYSTORE_BASE64`, `OPENTUNE_KEYSTORE_PASSWORD`,
 `OPENTUNE_KEY_ALIAS` and `OPENTUNE_KEY_PASSWORD`; the release fails without

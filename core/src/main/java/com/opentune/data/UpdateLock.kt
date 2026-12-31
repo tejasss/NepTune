@@ -24,7 +24,7 @@ import okhttp3.Request
  * updated. Two releases behind is still fine; the ordinary update prompt
  * offers those.
  *
- * The releases come from the list the website publishes (pages.yml writes
+ * The releases come from the list the website publishes (android-release.yml writes
  * releases.json), which has no rate limit, with GitHub's API as the fallback.
  * What a check found is kept, so the lock holds offline; a check that can't
  * reach either changes nothing, and a phone that has never checked is never
