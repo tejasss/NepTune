@@ -4499,5 +4499,7 @@
 "Couldn't turn it on. It needs Google Play services and a connection.": "চালু করা গেল না। এর জন্য Google Play পরিষেবা ও সংযোগ দরকার।",
 "Allow notifications for NepTune in your phone's settings first": "আগে ফোনের সেটিংসে NepTune-এর নোটিফিকেশনের অনুমতি দিন",
 "Keep your data safe, or bring it to a new phone": "আপনার ডেটা নিরাপদ রাখুন, বা নতুন ফোনে আনুন",
-"Bring your data here from another phone's online backup": "অন্য ফোনের অনলাইন ব্যাকআপ থেকে আপনার ডেটা এখানে আনুন"
+"Bring your data here from another phone's online backup": "অন্য ফোনের অনলাইন ব্যাকআপ থেকে আপনার ডেটা এখানে আনুন",
+"Notify me the moment it's out": "বেরোলেই আমাকে জানান",
+"Google's push service brings the word. Without it, NepTune looks about once an hour": "Google-এর পুশ পরিষেবা খবর আনে। তা ছাড়া NepTune প্রায় ঘণ্টায় একবার দেখে"
 }

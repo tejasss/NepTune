@@ -223,14 +223,46 @@ object UpdateCheck {
         }
         val release = found(prefs)?.takeIf { isNewer(it.version, BuildConfig.VERSION_NAME) } ?: return null
         _pending.value = release
-        // A version the user said "not now" to isn't offered again until the next one.
-        if (prefs.getString("skipped", null) == release.version) return null
-        return release
+        return release.takeUnless { putOff(prefs, it.version) }
+    }
+
+    /** The user said "not now" to [version] lately. A few days on it's offered again, so it isn't missed for good. */
+    private fun putOff(prefs: android.content.SharedPreferences, version: String) =
+        prefs.getString("skipped", null) == version && System.currentTimeMillis() - prefs.getLong("skippedAt", 0) in 0 until ASK_AGAIN_MS
+
+    private val _offerNow = MutableStateFlow(false)
+    /** Whether [pending] is to be offered straight away: its notification was tapped, or it came out with the app on screen. */
+    val offerNow: StateFlow<Boolean> = _offerNow.asStateFlow()
+    fun offer() { if (_pending.value != null) _offerNow.value = true }
+    fun offered() { _offerNow.value = false }
+
+    /**
+     * This phone was told [version] is out (UpdatePush), so there's nothing to look up: it's offered as one a
+     * check found, in a notification with [show] and on the page itself without. Its notes come with the next check.
+     */
+    fun told(context: Context, version: String, show: Boolean) {
+        if (!com.opentune.data.settings.AppSettings.ui.value.checkForUpdates || !VERSION.matches(version) || !isNewer(version, BuildConfig.VERSION_NAME)) return
+        val prefs = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
+        val known = found(prefs)
+        if (known == null || isNewer(version, known.version)) remember(prefs, released(version))
+        if (putOff(prefs, version)) return
+        if (show) notifyOnce(context, prefs, released(version)) else offer()
+    }
+
+    /** Each version is told of once, however it was heard of. */
+    private fun notifyOnce(context: Context, prefs: android.content.SharedPreferences, release: Release) {
+        val before = prefs.getString("notified", null)
+        if (before != null && !isNewer(release.version, before)) return
+        notify(context, release)
+        prefs.edit { putString("notified", release.version) }
     }
 
     fun skip(context: Context, version: String) =
-        context.getSharedPreferences("updates", Context.MODE_PRIVATE).edit { putString("skipped", version) }
+        context.getSharedPreferences("updates", Context.MODE_PRIVATE).edit { putString("skipped", version); putLong("skippedAt", System.currentTimeMillis()) }
 
+    /** The update's notification, tapped. */
+    const val ACTION_UPDATE = "com.opentune.action.UPDATE"
+    private const val ASK_AGAIN_MS = 3L * 24 * 60 * 60 * 1000
     private const val TAG = "UpdateCheck"
     private const val K_FOUND = "found"
 
@@ -287,12 +319,8 @@ object UpdateCheck {
         override suspend fun doWork(): androidx.work.ListenableWorker.Result {
             if (!com.opentune.data.settings.AppSettings.ui.value.checkForUpdates) return androidx.work.ListenableWorker.Result.success()
             val prefs = applicationContext.getSharedPreferences("updates", Context.MODE_PRIVATE)
-            val before = prefs.getString("notified", null)
             val release = checkIfDue(applicationContext) ?: return androidx.work.ListenableWorker.Result.success()
-            if (release.version != before) {
-                notify(applicationContext, release)
-                prefs.edit { putString("notified", release.version) }
-            }
+            notifyOnce(applicationContext, prefs, release)
             return androidx.work.ListenableWorker.Result.success()
         }
     }
@@ -315,7 +343,7 @@ object UpdateCheck {
         // Opening the app offers the update, from what this check remembered.
         val open = PendingIntent.getActivity(
             context, CHANNEL.hashCode(),
-            AppHooks.openApp(context),
+            AppHooks.openApp(context).setAction(ACTION_UPDATE),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val notification = NotificationCompat.Builder(context, CHANNEL)

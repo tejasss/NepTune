@@ -4568,5 +4568,7 @@
 "Couldn't turn it on. It needs Google Play services and a connection.": "Tidak bisa diaktifkan. Perlu layanan Google Play dan koneksi.",
 "Allow notifications for NepTune in your phone's settings first": "Izinkan dulu notifikasi NepTune di setelan ponsel Anda",
 "Keep your data safe, or bring it to a new phone": "Jaga data Anda tetap aman, atau bawa ke ponsel baru",
-"Bring your data here from another phone's online backup": "Bawa data Anda ke sini dari cadangan online ponsel lain"
+"Bring your data here from another phone's online backup": "Bawa data Anda ke sini dari cadangan online ponsel lain",
+"Notify me the moment it's out": "Beri tahu saya begitu dirilis",
+"Google's push service brings the word. Without it, NepTune looks about once an hour": "Layanan Google membawa kabarnya. Tanpa itu, NepTune memeriksa sekitar sekali sejam"
 }

@@ -131,6 +131,8 @@ object Links {
             ACTION_SHUFFLE_LIKED -> { _incoming.value = LinkTarget.ShuffleLiked; return }
             ACTION_SHUFFLE_DOWNLOADS -> { _incoming.value = LinkTarget.ShuffleDownloads; return }
             ACTION_SEARCH -> { _incoming.value = LinkTarget.Search; return }
+            // Offered over whatever page is up (AppRoot); nothing to open.
+            com.opentune.data.UpdateCheck.ACTION_UPDATE -> { com.opentune.data.UpdateCheck.offer(); return }
             ACTION_FRIENDS -> { _incoming.value = LinkTarget.Friends; return }
         }
         if (intent.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {

@@ -4568,5 +4568,7 @@
 "Couldn't turn it on. It needs Google Play services and a connection.": "चालू नहीं हो सका। इसके लिए Google Play सेवाएँ और कनेक्शन चाहिए।",
 "Allow notifications for NepTune in your phone's settings first": "पहले फ़ोन की सेटिंग में NepTune की सूचनाओं की अनुमति दें",
 "Keep your data safe, or bring it to a new phone": "अपना डेटा सुरक्षित रखें, या नए फ़ोन पर लाएँ",
-"Bring your data here from another phone's online backup": "दूसरे फ़ोन के ऑनलाइन बैकअप से अपना डेटा यहाँ लाएँ"
+"Bring your data here from another phone's online backup": "दूसरे फ़ोन के ऑनलाइन बैकअप से अपना डेटा यहाँ लाएँ",
+"Notify me the moment it's out": "आते ही मुझे सूचना दें",
+"Google's push service brings the word. Without it, NepTune looks about once an hour": "Google की पुश सेवा खबर लाती है। इसके बिना NepTune करीब हर घंटे देखता है"
 }

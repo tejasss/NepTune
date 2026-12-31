@@ -206,6 +206,13 @@ jobs:
             gh release create "$TAG" dist/* --title "NepTune $TAG" --generate-notes
           fi
 
+      # The server looks at the release on GitHub for itself and tells phones once. Nobody misses it for this
+      # failing: they check about hourly.
+      - name: Tell phones there's a new version
+        if: steps.version.outputs.skip != 'true'
+        continue-on-error: true
+        run: curl -fsS --retry 4 --retry-delay 10 --retry-all-errors --max-time 30 -X POST https://neptune-server-pi.vercel.app/v1/release/announce
+
       - name: Remove signing material
         if: always()
         run: rm -f "$RUNNER_TEMP/release.keystore"

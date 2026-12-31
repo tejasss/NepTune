@@ -59,6 +59,9 @@ class ReleasePresentationTest {
 
     @Test fun emptyNotesStillOfferAWorkingDismissAction() {
         compose.setContent { MaterialTheme { WhatsNewSheet(emptyList(), "0.4.15", {}) } }
+        // The sheet slides in first; on a busy machine the button was looked for on the way.
+        compose.mainClock.advanceTimeBy(2000)
+        compose.waitForIdle()
         compose.onNodeWithText("Start listening").assertIsDisplayed()
     }
 

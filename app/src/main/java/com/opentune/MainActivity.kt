@@ -283,6 +283,7 @@ class MainActivity : ComponentActivity(), PipHost {
         com.opentune.data.match.TasteMailbox.visit()
         com.opentune.data.OnlineBackup.visit()
         com.opentune.push.FriendPush.visit()
+        com.opentune.push.UpdatePush.visit(this)
         // Playlist changes that couldn't reach YouTube Music last time try again.
         if (com.opentune.data.library.PlaylistSync.pending.value.isNotEmpty()) com.opentune.data.library.PlaylistSync.flush()
     }
