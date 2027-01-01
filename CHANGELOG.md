@@ -10,6 +10,8 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
 
 ## [Unreleased]
 
+## [1.14.0] - 2027-01-01
+
 - Shuffle no longer keeps opening on the songs you play most. Settings has Shuffle order, under Playback: Balanced
   (the new default) gives every song its turn, or choose Unplayed first, Favourites first, Forgotten favourites or
   Random.
