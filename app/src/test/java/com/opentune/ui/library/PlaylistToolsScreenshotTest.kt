@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
@@ -200,6 +201,18 @@ class PlaylistToolsScreenshotTest {
     }
 
     @Test fun addSheet() = shoot("playlist/add") { AddSongsSheet(id, onDismiss = {}) }
+
+    /** A search's videos are in reach under the first few songs, and can be added like them. */
+    @Test fun addSheetFindsVideosToo() {
+        val found = (1..9).map { Song("song$it", "Found song $it", "Artist", null) } + Song("video1", "Live at Home", "Asha", null, isVideo = true)
+        var added: String? = null
+        shoot("playlist/add-found") { androidx.compose.foundation.layout.Column { FoundSongs(found, searching = false) { s -> AddRow(s, added = false) { added = s.videoId } } } }
+        compose.onAllNodesWithText("Found song 6").assertCountEquals(0)
+        compose.onNodeWithText("Live at Home").performClick()
+        assertEquals("video1", added)
+        compose.onNodeWithText("See 4 more").performClick()
+        compose.onNodeWithText("Found song 9").assertExists()
+    }
 
     @Test fun completedPlaylistCanOpenRemovalAndKeepItsDownloads() {
         Downloads.init(ApplicationProvider.getApplicationContext())

@@ -70,9 +70,12 @@ import com.opentune.ui.components.SheetButton
 import com.opentune.data.download.downloadSelection
 import com.opentune.ui.components.Haptics
 import com.opentune.ui.components.rememberHaptics
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
+import com.opentune.ui.search.readOrNull
 import com.opentune.ui.theme.AppIcons
 
 /**
@@ -302,9 +305,13 @@ internal fun AddSongsCard(
         delay(350)
         searching = true
         try {
-            results = MusicRepository.search(q, SearchFilter.SONGS)
-                .mapNotNull { (it as? SearchResult.Track)?.song ?: (it as? SearchResult.TopTrack)?.song }
-                .distinctBy { it.videoId }
+            // Videos too: what's only there as a video is added and played as sound like any song.
+            results = coroutineScope {
+                val videos = async { readOrNull { MusicRepository.search(q, SearchFilter.VIDEOS) }.orEmpty() }
+                (MusicRepository.search(q, SearchFilter.SONGS) + videos.await())
+                    .mapNotNull { (it as? SearchResult.Track)?.song ?: (it as? SearchResult.TopTrack)?.song }
+                    .distinctBy { it.videoId }
+            }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -350,8 +357,7 @@ internal fun AddSongsCard(
             }
             val found = results
             if (found != null) {
-                SuggestionHeader(if (searching) "Searching…" else if (found.isEmpty()) "Nothing found" else "Songs")
-                found.forEach { row(it) }
+                FoundSongs(found, searching) { row(it) }
             } else {
                 if (searching) SuggestionHeader("Searching…")
                 if (recommendedNow.isNotEmpty() || recommended.loading) {
@@ -384,6 +390,30 @@ internal fun AddSongsCard(
         }
     }
 }
+
+/**
+ * What a search found: the songs, then the videos. With both, only the first songs show until the
+ * rest are asked for, so the videos are seen without scrolling past a whole page of songs.
+ */
+@Composable
+internal fun FoundSongs(found: List<Song>, searching: Boolean, row: @Composable (Song) -> Unit) {
+    val (videos, songs) = remember(found) { found.partition { it.isVideo } }
+    var all by remember(found) { mutableStateOf(false) }
+    val shown = if (all || videos.isEmpty() || songs.size <= SONGS_FIRST + 1) songs else songs.take(SONGS_FIRST)
+    if (searching || found.isEmpty()) SuggestionHeader(if (searching) "Searching…" else "Nothing found")
+    else if (songs.isNotEmpty()) SuggestionHeader("Songs")
+    shown.forEach { row(it) }
+    if (shown.size < songs.size) androidx.compose.material3.TextButton(onClick = { all = true }) {
+        Text(com.opentune.i18n.Tr.f("See {0} more", songs.size - shown.size))
+    }
+    if (videos.isNotEmpty()) {
+        SuggestionHeader("Videos")
+        videos.forEach { row(it) }
+    }
+}
+
+/** How many of the songs found show above the videos. */
+private const val SONGS_FIRST = 5
 
 @Composable
 private fun SuggestionsLoading() {

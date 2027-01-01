@@ -327,7 +327,7 @@ class SearchViewModel(application: android.app.Application) : androidx.lifecycle
                 return@collectLatest
             }
             val key = "${SearchFilter.ALL}:${q.lowercase()}"
-            val rows = recentSearches[key] ?: runCatching { MusicRepository.search(q, SearchFilter.ALL) }.getOrNull()?.also { recentSearches[key] = it }
+            val rows = recentSearches[key] ?: runCatching { MusicRepository.searchPage(q, SearchFilter.ALL).first }.getOrNull()?.also { recentSearches[key] = it }
             if (rows != null) _live.value = rows.take(LIVE_ROWS)
         }
     }
