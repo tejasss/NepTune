@@ -720,10 +720,11 @@ object MusicRepository {
 
     /**
      * A filtered search's first page, with the token for its next ([searchMore]); null when
-     * there's no more, and always for the mixed All page, whose shelves don't page.
+     * there's no more, and always for the mixed All page, whose shelves don't page. All has
+     * videos in it too, unlike [search]'s, which is also asked to find a song's own recording.
      */
     suspend fun searchPage(query: String, filter: SearchFilter): Pair<List<SearchResult>, String?> = io {
-        val first = InnertubeParser.parseSearchPage(Innertube.search(query, filter.params), includeVideos = filter == SearchFilter.VIDEOS)
+        val first = InnertubeParser.parseSearchPage(Innertube.search(query, filter.params), includeVideos = filter == SearchFilter.VIDEOS, mixed = filter == SearchFilter.ALL)
         val page = songsOrVideos(query, filter, first) { Innertube.search(query, SearchFilter.VIDEOS.params) }
         ContentFilter.results(page.rows) to page.continuation.takeIf { filter != SearchFilter.ALL }
     }
@@ -731,8 +732,8 @@ object MusicRepository {
     /** The page of a filtered search after [token], with the token for the one after it. */
     suspend fun searchMore(token: String, filter: SearchFilter): Pair<List<SearchResult>, String?> = io {
         // A Songs search may have fallen back to videos (see songsOrVideos), whose next pages are
-        // videos too; a real Songs page has no video rows, so reading them costs it nothing.
-        val page = InnertubeParser.parseSearchPage(Innertube.searchContinuation(token), includeVideos = filter == SearchFilter.VIDEOS || filter == SearchFilter.SONGS)
+        // videos too; a real Songs page has no video rows, so taking both costs it nothing.
+        val page = InnertubeParser.parseSearchPage(Innertube.searchContinuation(token), includeVideos = filter == SearchFilter.VIDEOS, mixed = filter == SearchFilter.SONGS)
         // The same token again would only bring the same page back.
         ContentFilter.results(page.rows) to page.continuation?.takeIf { it != token }
     }

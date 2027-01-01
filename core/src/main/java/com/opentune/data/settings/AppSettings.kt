@@ -489,6 +489,8 @@ data class PlaybackSettings(
      * takes the extra state and the long press away.
      */
     val smartShuffle: Boolean = true,
+    /** Which of a list's songs shuffle, plain or smart, plays sooner. */
+    val shuffleStyle: ShuffleStyle = ShuffleStyle.BALANCED,
     val stopOnTaskRemoved: Boolean = true,
     /**
      * TV: pause when NepTune leaves the screen (Home pressed, another app opened), keeping the
@@ -1035,6 +1037,16 @@ enum class Recommender(val label: String, val summary: String) {
     YOUTUBE("YouTube Music", "YouTube Music's own radio for the last song"),
     SPOTIFY("Spotify", "Spotify's song radio, personalized when connected. Keeps Spotify's picks and order; no YouTube recommendation fallback"),
     JIOSAAVN("JioSaavn", "JioSaavn's picks after the last song, strong on Indian music, found on YouTube Music"),
+}
+
+/** What shuffle makes of what's been played before (see [com.opentune.playback.QueueEngine.shuffle]). */
+@Serializable
+enum class ShuffleStyle(val label: String, val summary: String) {
+    BALANCED("Balanced", "Every song gets its turn. Ones you play a lot wait a little longer"),
+    UNPLAYED("Unplayed first", "Songs you've never played come first, then the ones you play least"),
+    FAVOURITES("Favourites first", "The songs you play most come first"),
+    FORGOTTEN("Forgotten favourites", "Songs you used to play and haven't heard in weeks come first"),
+    RANDOM("Random", "What you've played before makes no difference"),
 }
 
 /** How the player's back, play/pause and forward buttons look and move. */

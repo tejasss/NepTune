@@ -37,6 +37,7 @@ internal val MAIN_PAGE_ONLY = setOf("Audio sources")
 internal val GROUP_NOTES = mapOf(
     "YouTube Music" to "A Google account can have Personal and Brand profiles. Each has its own library, likes and history.",
     "Connected services" to "Each one is optional. Spotify brings over your playlists; songs still play through NepTune's own sources.",
+    "Friends" to "NepTune can notify you while it's closed. Google's push service carries only a signal that something came, never who or what.",
 )
 
 /**
@@ -53,6 +54,7 @@ internal val SETTINGS_CATEGORIES = listOf(
         listOf(
             "YouTube Music" to listOf("YouTube Music account", "Listen as", "Add another account", "Sign out"),
             "Connected services" to listOf("Spotify account", "Spotify", "Show on Discord", "Last.fm scrobbling", "ListenBrainz", "Music server", "Telegram"),
+            "Friends" to listOf("Notify me about friends"),
             "Import data" to listOf("Amazon Music"),
             "Other devices" to listOf("Your devices", "Link a device"),
             "Links" to listOf("Open YouTube Music links"),
@@ -73,7 +75,7 @@ internal val SETTINGS_CATEGORIES = listOf(
         listOf(
             "Between songs" to listOf("Automix", "Automix performance", "Automix length", "Tempo match", "Always mix", "Crossfade", "Keep albums gapless", "Fade on pause and skip", "Fade length", "Skip silence"),
             "Loading ahead" to listOf("Data saver", "Preload upcoming songs", "Preload whole lossless songs", "Boost preloading on Wi-Fi"),
-            "Autoplay and suggestions" to listOf("Autoplay", "Recommendations", "Smart shuffle", "Songs, not music videos", "Don't repeat songs in current session"),
+            "Autoplay and suggestions" to listOf("Autoplay", "Recommendations", "Shuffle order", "Smart shuffle", "Songs, not music videos", "Don't repeat songs in current session"),
             "On the move" to listOf("Pace mode"),
             "Headphones and background" to listOf("Resume when headphones connect", "Resume after other apps", "Pause at zero volume", "Background playback", "Stop music on close from recents"),
             "Music videos" to listOf("Video mode", "Grow video while playing", "Video takes the screen", "Lyrics line stays", "Video quality on Wi-Fi", "Video quality on mobile data", "SponsorBlock", "SponsorBlock categories"),

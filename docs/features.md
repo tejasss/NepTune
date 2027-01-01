@@ -88,9 +88,11 @@ Everything NepTune does, in detail. The short version is in the [README](../READ
   each feel different under your finger (a riffle, a loop closing, a
   swell) and move in their own way as they change.
 - **Shuffle that doesn't bunch.** Artists (featured ones too), albums, films
-  and other versions of a song are spread apart. Songs you just heard or
-  usually skip wait longer, favourites you haven't played in weeks come
-  sooner, shuffling again doesn't open on the same songs, and where the app
+  and other versions of a song are spread apart. Settings → Playback →
+  Shuffle order says which songs come sooner: Balanced (every song gets its
+  turn, ones you play a lot wait a little), Unplayed first, Favourites first,
+  Forgotten favourites or Random. Songs you just heard or usually skip wait
+  longer (except with Random), shuffling again doesn't open on the same songs, and where the app
   has read how songs sound, tempo, key and energy change gently. The
   ordering happens on your device. Smart shuffle's added songs come after
   anywhere from one to seven of the list's own, about one in four overall,
@@ -194,7 +196,7 @@ Everything NepTune does, in detail. The short version is in the [README](../READ
   follower, block and unblock; someone who already has your card may keep it. There's no account:
   messages travel over the same public relays rooms use and through NepTune's own server, signed by the
   sender and sealed so only the other phone can open them, and are dropped after about a week. They're picked up
-  when NepTune is opened. "Notify me about friends", off until you turn it on, also says so while it's closed: the server
+  when NepTune is opened. "Notify me about friends" in Settings, under Account & integrations, off until you turn it on, also says so while it's closed: the server
   has Google's push service wake the app with a signal that something came, never who or what, and the app
   fetches and opens it itself. It needs Google Play services. Both of you need 1.13.1 or newer to be told
   who added you: older versions take a shared card, and don't say when they've added someone. "Send link" makes a short link:

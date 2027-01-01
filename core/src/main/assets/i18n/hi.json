@@ -4562,7 +4562,6 @@
 "Open Friends to answer": "जवाब देने के लिए दोस्त खोलें",
 "Notify me about friends": "दोस्तों के बारे में सूचना दें",
 "When someone adds you, asks for your card or sends theirs": "जब कोई आपको जोड़े, आपका कार्ड माँगे या अपना भेजे",
-"Know when a friend adds you?": "दोस्त आपको जोड़े तो जानना चाहेंगे?",
 "NepTune can notify you while it's closed. Google's push service carries only a signal that something came, never who or what.": "NepTune बंद होने पर भी आपको सूचना दे सकता है। Google की पुश सेवा केवल यह संकेत लाती है कि कुछ आया है, किसका या क्या, यह कभी नहीं।",
 "You'll be notified about friends": "आपको दोस्तों के बारे में सूचना मिलेगी",
 "Couldn't turn it on. It needs Google Play services and a connection.": "चालू नहीं हो सका। इसके लिए Google Play सेवाएँ और कनेक्शन चाहिए।",
@@ -4570,5 +4569,15 @@
 "Keep your data safe, or bring it to a new phone": "अपना डेटा सुरक्षित रखें, या नए फ़ोन पर लाएँ",
 "Bring your data here from another phone's online backup": "दूसरे फ़ोन के ऑनलाइन बैकअप से अपना डेटा यहाँ लाएँ",
 "Notify me the moment it's out": "आते ही मुझे सूचना दें",
-"Google's push service brings the word. Without it, NepTune looks about once an hour": "Google की पुश सेवा खबर लाती है। इसके बिना NepTune करीब हर घंटे देखता है"
+"Google's push service brings the word. Without it, NepTune looks about once an hour": "Google की पुश सेवा खबर लाती है। इसके बिना NepTune करीब हर घंटे देखता है",
+"Shuffle order": "शफ़ल का क्रम",
+"Which songs come sooner, from the next time you shuffle": "अगली बार शफ़ल करने पर कौन से गाने पहले आएँ",
+"Every song gets its turn. Ones you play a lot wait a little longer": "हर गाने की बारी आती है। ज़्यादा सुने गाने थोड़ा और इंतज़ार करते हैं",
+"Unplayed first": "पहले अनसुने",
+"Songs you've never played come first, then the ones you play least": "पहले वे गाने जो आपने कभी नहीं सुने, फिर सबसे कम सुने हुए",
+"Favourites first": "पहले पसंदीदा",
+"The songs you play most come first": "आपके सबसे ज़्यादा सुने गाने पहले आते हैं",
+"Songs you used to play and haven't heard in weeks come first": "जो गाने आप पहले सुनते थे और हफ़्तों से नहीं सुने, वे पहले आते हैं",
+"Random": "रैंडम",
+"What you've played before makes no difference": "आपने पहले क्या सुना, इससे कोई फ़र्क नहीं पड़ता"
 }

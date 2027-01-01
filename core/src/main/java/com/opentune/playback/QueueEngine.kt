@@ -6,6 +6,8 @@ import com.opentune.data.reco.ListenerProfile
 import com.opentune.data.reco.ListeningSession
 import com.opentune.data.reco.SongTraits
 import com.opentune.data.reco.TasteModel
+import com.opentune.data.settings.ShuffleStyle
+import kotlin.math.tanh
 import kotlin.random.Random
 
 /**
@@ -134,40 +136,69 @@ object QueueEngine {
     /**
      * A shuffled order for [songs] (see [ShuffleOrder]): artists, albums and films spread out,
      * and, where how the songs sound is known, an easy run from one to the next. With a
-     * [profile], what the listener does with each song moves it: songs heard in the last few
-     * hours and songs they usually skip go further back; songs they play again and again, and
-     * ones they used to like and haven't heard in weeks, come a little sooner. With a [recall],
-     * what the last shuffles opened with waits its turn. Different every time, by [random].
+     * [profile], what the listener has done with each song moves it, as [style] asks; whichever
+     * that is (but [ShuffleStyle.RANDOM]), songs heard in the last few hours and songs they
+     * usually skip go further back. With a [recall], what the last shuffles opened with waits
+     * its turn. Different every time, by [random].
      */
-    fun <T> shuffle(songs: List<T>, random: Random, profile: ListenerProfile?, recall: ShuffleRecall? = null, song: (T) -> Song): List<T> {
+    fun <T> shuffle(
+        songs: List<T>, random: Random, profile: ListenerProfile?, recall: ShuffleRecall? = null,
+        style: ShuffleStyle = ShuffleStyle.BALANCED, song: (T) -> Song,
+    ): List<T> {
         if (songs.size < 2) return songs
         fun push(item: T): Double {
+            if (style == ShuffleStyle.RANDOM) return 0.0
             val id = song(item).videoId
-            val opened = recall?.push(id) ?: 0.0
-            val p = profile ?: return opened
-            val affinity = p.songAffinity(id)
-            return opened + p.fatigue(id) * FATIGUE_PUSH +
-                (if (affinity < 0) -affinity * SKIPPED_PUSH else -affinity * LOVED_PULL) -
-                p.repeats(id) * LOVED_PULL -
-                (if (affinity > 0) p.rested(id) * REDISCOVER_PULL else 0.0)
+            return (recall?.push(id) ?: 0.0) + (profile?.let { push(id, it, style) } ?: 0.0)
         }
-        val order = ShuffleOrder.arrange(
-            songs, random, song, ::push,
+        fun arrange(part: List<T>) = ShuffleOrder.arrange(
+            part, random, song, ::push,
             roughness = { a, b -> if (profile == null) 0.0 else SongTraits.roughness(profile.traits(song(a).videoId), profile.traits(song(b).videoId)) },
             energy = { profile?.traits(song(it).videoId)?.energy },
         )
+        // Two shuffles one after the other, so no played song gets in among the unplayed ones to keep an artist apart.
+        val order = if (style == ShuffleStyle.UNPLAYED && profile != null) {
+            val (played, unplayed) = songs.partition { profile.hasPlayed(song(it).videoId) }
+            arrange(unplayed) + arrange(played)
+        } else arrange(songs)
         recall?.opened(order.map { song(it).videoId })
         return order
+    }
+
+    /** How far [style] moves the song along the list, as a share of it: back when positive, forward when negative. */
+    private fun push(id: String, p: ListenerProfile, style: ShuffleStyle): Double {
+        val affinity = p.songAffinity(id)
+        val familiar = affinity.coerceAtLeast(0.0)
+        val rested = p.rested(id)
+        val skipped = (affinity - familiar) * -SKIPPED_PUSH
+        val fatigue = p.fatigue(id) * FATIGUE_PUSH
+        return skipped + when (style) {
+            // A small step goes a long way at the front of a list, which is all of it that's often heard:
+            // pulling favourites forward even this much kept the same songs opening every shuffle.
+            ShuffleStyle.BALANCED -> fatigue + familiar * FAMILIAR_PUSH - (if (familiar > 0) rested * REDISCOVER_PULL else 0.0)
+            ShuffleStyle.UNPLAYED -> fatigue + familiar * LEAST_PLAYED_PUSH - rested * REDISCOVER_PULL
+            // Just heard still waits, but not so long that a favourite is gone for the day.
+            ShuffleStyle.FAVOURITES -> fatigue / 2 - familiar * FAVOURITE_PULL - p.repeats(id) * REPEATED_PULL
+            ShuffleStyle.FORGOTTEN -> fatigue + familiar * (1 - rested) * FAMILIAR_PUSH - rested * tanh(p.plays(id) / 3.0) * FORGOTTEN_PULL
+            ShuffleStyle.RANDOM -> 0.0
+        }
     }
 
     /** How far back a song heard just now goes, as a share of the list. */
     private const val FATIGUE_PUSH = 0.35
     /** How far back a song the listener always skips goes. */
     private const val SKIPPED_PUSH = 0.25
-    /** How far forward a song they keep playing comes. */
-    private const val LOVED_PULL = 0.08
+    /** How far back a song they keep playing goes, so the rest of the list is heard too. */
+    private const val FAMILIAR_PUSH = 0.08
+    /** The same among the songs already played, when those least played are wanted. */
+    private const val LEAST_PLAYED_PUSH = 0.6
     /** How far forward one they liked and haven't heard in weeks comes. */
     private const val REDISCOVER_PULL = 0.08
+    /** How far forward a song they keep playing comes, when favourites are wanted, and one they play again at once. */
+    private const val FAVOURITE_PULL = 0.5
+    private const val REPEATED_PULL = 0.2
+    /** How far forward one they used to play and haven't heard in months comes, when those are wanted. */
+    private const val FORGOTTEN_PULL = 0.6
     /** How much of its score a song can lose for following the one before it roughly. */
     private const val TRANSITION = 0.12
 
@@ -179,5 +210,5 @@ object QueueEngine {
 fun List<Song>.shuffledForListener(): List<Song> = QueueEngine.shuffle(
     this, Random.Default,
     ListenerProfile.current(com.opentune.data.history.History.records.value, com.opentune.data.library.LibraryStore.liked.value),
-    ShuffleRecall.shared,
+    ShuffleRecall.shared, com.opentune.data.settings.AppSettings.playback.value.shuffleStyle,
 ) { it }

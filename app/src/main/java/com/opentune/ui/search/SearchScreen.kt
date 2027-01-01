@@ -420,6 +420,7 @@ private fun Typing(
                                 isPlaying = isPlaying,
                                 onPlayNext = { onPlayNext(r.song) },
                                 onAddToQueue = { onAddToQueue(r.song) },
+                                tag = videoTag(r.song),
                             )
                             is SearchResult.Track -> SongListItem(
                                 song = r.song,
@@ -428,6 +429,7 @@ private fun Typing(
                                 isPlaying = isPlaying,
                                 onPlayNext = { onPlayNext(r.song) },
                                 onAddToQueue = { onAddToQueue(r.song) },
+                                tag = videoTag(r.song),
                             )
                             is SearchResult.Browse -> BrowseRow(r.item, onClick = { onBrowse(r.item) })
                         }
@@ -474,7 +476,7 @@ private fun Results(
         } else {
             // The mixed page comes back as one list; show it in sections the way
             // YouTube Music does: songs, then artists, albums, playlists.
-            val sections = remember(state.data) { state.data.groupBy(::sectionOf).toList() }
+            val sections = remember(state.data) { sectionsOf(state.data) }
             val topSongs = remember(state.data) {
                 state.data.mapNotNull { r -> when (r) { is SearchResult.TopTrack -> r.song; is SearchResult.Track -> r.song; else -> null } }.take(3)
             }
@@ -534,9 +536,29 @@ private fun Results(
     }
 }
 
+/**
+ * [rows] under their headings, in the order YouTube Music has them, except that Videos never come
+ * before Songs: it hangs other people's videos off a top song, above the songs themselves.
+ */
+internal fun sectionsOf(rows: List<SearchResult>): List<Pair<String, List<SearchResult>>> {
+    val sections = rows.groupBy(::sectionOf).toList()
+    val videos = sections.indexOfFirst { it.first == VIDEOS }
+    val songs = sections.indexOfFirst { it.first == SONGS }
+    if (videos < 0 || videos > songs) return sections
+    return sections.toMutableList().apply { add(songs, removeAt(videos)) }
+}
+
+/** Says a row is a video where there's no heading over it to say so. */
+private fun videoTag(song: Song): (@Composable () -> Unit)? = if (!song.isVideo) null else ({
+    Text("Video", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+})
+
+private const val SONGS = "Songs"
+private const val VIDEOS = "Videos"
+
 private fun sectionOf(r: SearchResult): String = when (r) {
     is SearchResult.TopTrack -> "Top result"
-    is SearchResult.Track -> if (r.song.isVideo) "Videos" else "Songs"
+    is SearchResult.Track -> if (r.song.isVideo) VIDEOS else SONGS
     is SearchResult.Browse -> when (r.item.type) {
         BrowseType.ARTIST -> "Artists"
         BrowseType.ALBUM -> "Albums"

@@ -5,6 +5,7 @@ import com.opentune.data.library.HiddenList
 import com.opentune.data.model.QueueTier
 import com.opentune.data.model.Song
 import com.opentune.data.reco.ListenerProfile
+import com.opentune.data.settings.ShuffleStyle
 import com.opentune.data.reco.ListeningSession
 import com.opentune.data.reco.SongTraits
 import org.junit.Assert.assertEquals
@@ -132,6 +133,60 @@ class QueueEngineTest {
         // On average in the back half of the list.
         assertTrue(heardPlace / 40.0 > 11)
         assertTrue(skipPlace / 40.0 > 10)
+    }
+
+    // ---- Shuffle order: a playlist of a hundred, by fifty artists ----
+
+    private val shuffleNow = 400 * 86_400_000L
+    private fun listens(id: String, daysAgo: List<Int>) =
+        daysAgo.map { PlayRecord(id, id, "A", durationText = "3:00", playedAt = shuffleNow - it * 86_400_000L, listenedMs = 175_000) }
+    private val playlist = (0 until 100).map { song("s$it", "A${it % 50}") }
+
+    /** How many of the first twenty songs are [wanted], on average over many shuffles. */
+    private fun opening(style: ShuffleStyle, records: List<PlayRecord>, wanted: (Int) -> Boolean): Double {
+        val profile = ListenerProfile(records.sortedByDescending { it.playedAt }, shuffleNow, ZoneOffset.UTC)
+        return (0 until 200).map { seed ->
+            QueueEngine.shuffle(playlist, Random(seed), profile, style = style) { it }.take(20).count { wanted(it.videoId.drop(1).toInt()) }
+        }.average()
+    }
+
+    @Test fun balancedGivesSongsNeverPlayedTheirTurnAndKeepsFavouritesIn() {
+        // A fifth of the list is played every few days, the rest never: 4 of 20 would be its plain share.
+        val fifth = (0 until 20).flatMap { listens("s$it", listOf(2, 4, 6, 9, 12)) }
+        val favourites = opening(ShuffleStyle.BALANCED, fifth) { it < 20 }
+        assertTrue("$favourites", favourites in 1.0..4.0)
+        // All but a fifth is played often: what's untouched gets more than its share.
+        val most = (20 until 100).flatMap { listens("s$it", listOf(2, 4, 6, 9, 12)) }
+        val untouched = opening(ShuffleStyle.BALANCED, most) { it < 20 }
+        assertTrue("$untouched", untouched > 5.0)
+    }
+
+    @Test fun unplayedFirstPlaysEverySongNeverPlayedBeforeAnyOther() {
+        // Played once, played often, and only ever skipped: none of them is new.
+        val records = (0 until 60).flatMap { listens("s$it", if (it < 30) listOf(20) else listOf(2, 4, 6, 9, 12)) } +
+            PlayRecord("s60", "s60", "A", durationText = "3:00", playedAt = shuffleNow - 86_400_000L, listenedMs = 2_000)
+        val profile = ListenerProfile(records.sortedByDescending { it.playedAt }, shuffleNow, ZoneOffset.UTC)
+        var least = 0
+        repeat(50) { seed ->
+            val out = QueueEngine.shuffle(playlist, Random(seed), profile, style = ShuffleStyle.UNPLAYED) { it }.map { it.videoId.drop(1).toInt() }
+            assertEquals(playlist.size, out.toSet().size)
+            assertTrue(out.take(39).all { it > 60 })
+            least += out.subList(39, 69).count { it < 30 }
+        }
+        assertTrue("${least / 50.0} of 30 were played once", least / 50.0 > 20)
+    }
+
+    @Test fun favouritesAndForgottenOnesComeFirstWhenAskedFor() {
+        val now = (0 until 20).flatMap { listens("s$it", listOf(2, 4, 6, 9, 12)) }
+        val once = (20 until 40).flatMap { listens("s$it", listOf(70, 75, 80, 85, 90)) }
+        assertTrue(opening(ShuffleStyle.FAVOURITES, now + once) { it < 20 } > 10)
+        assertTrue(opening(ShuffleStyle.FORGOTTEN, now + once) { it in 20 until 40 } > 10)
+    }
+
+    @Test fun randomTakesNoNoticeOfWhatWasPlayed() {
+        val records = (0 until 20).flatMap { listens("s$it", listOf(0, 1, 2, 4, 6, 9)) }
+        val share = opening(ShuffleStyle.RANDOM, records) { it < 20 }
+        assertTrue("$share", share in 3.2..4.8)
     }
 
     @Test fun smartShufflePicksGoAfterTheirSeedWithListSongsBetween() {

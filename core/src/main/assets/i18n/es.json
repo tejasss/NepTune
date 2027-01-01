@@ -4562,7 +4562,6 @@
 "Open Friends to answer": "Abre Amigos para responder",
 "Notify me about friends": "Avisarme sobre amigos",
 "When someone adds you, asks for your card or sends theirs": "Cuando alguien te agrega, pide tu tarjeta o envía la suya",
-"Know when a friend adds you?": "¿Quieres saber cuándo te agrega un amigo?",
 "NepTune can notify you while it's closed. Google's push service carries only a signal that something came, never who or what.": "NepTune puede avisarte aunque esté cerrada. El servicio de Google solo lleva la señal de que llegó algo, nunca de quién ni qué.",
 "You'll be notified about friends": "Recibirás avisos sobre amigos",
 "Couldn't turn it on. It needs Google Play services and a connection.": "No se pudo activar. Necesita los servicios de Google Play y conexión.",
@@ -4570,5 +4569,15 @@
 "Keep your data safe, or bring it to a new phone": "Mantén tus datos a salvo o llévalos a un teléfono nuevo",
 "Bring your data here from another phone's online backup": "Trae tus datos desde la copia en línea de otro teléfono",
 "Notify me the moment it's out": "Avisarme en cuanto salga",
-"Google's push service brings the word. Without it, NepTune looks about once an hour": "El servicio de Google trae el aviso. Sin él, NepTune lo busca más o menos una vez por hora"
+"Google's push service brings the word. Without it, NepTune looks about once an hour": "El servicio de Google trae el aviso. Sin él, NepTune lo busca más o menos una vez por hora",
+"Shuffle order": "Orden aleatorio",
+"Which songs come sooner, from the next time you shuffle": "Qué canciones suenan antes, desde la próxima vez que uses el aleatorio",
+"Every song gets its turn. Ones you play a lot wait a little longer": "Todas las canciones tienen su turno. Las que más escuchas esperan un poco más",
+"Unplayed first": "Primero las no escuchadas",
+"Songs you've never played come first, then the ones you play least": "Primero las canciones que nunca has escuchado y luego las que menos escuchas",
+"Favourites first": "Primero las favoritas",
+"The songs you play most come first": "Primero las canciones que más escuchas",
+"Songs you used to play and haven't heard in weeks come first": "Primero las canciones que solías escuchar y no has oído en semanas",
+"Random": "Al azar",
+"What you've played before makes no difference": "Lo que hayas escuchado antes no influye"
 }

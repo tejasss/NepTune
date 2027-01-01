@@ -6,6 +6,7 @@ import com.opentune.data.history.History
 import com.opentune.data.library.LibraryStore
 import com.opentune.data.model.QueueTier
 import com.opentune.data.reco.ListenerProfile
+import com.opentune.data.settings.AppSettings
 import kotlin.random.Random
 
 /** What shuffle took from the queue's order, for whichever side turns it off. */
@@ -67,7 +68,7 @@ internal object UpcomingShuffle {
         ShuffleMemory.moved = QueueShuffle.movable(items) { it.queueTier }
         val profile = ListenerProfile.current(History.records.value, LibraryStore.liked.value)
         val (mixed, _) = QueueShuffle.mix(items, ShuffleMemory.moved,
-            order = { songs -> QueueEngine.shuffle(songs, Random, profile, ShuffleRecall.shared) { it.toSong() } })
+            order = { songs -> QueueEngine.shuffle(songs, Random, profile, ShuffleRecall.shared, AppSettings.playback.value.shuffleStyle) { it.toSong() } })
         ShuffleMemory.before = items.filter(ShuffleMemory::restorable)
         ShuffleMemory.known.clear()
         (0 until player.mediaItemCount).mapTo(ShuffleMemory.known) { player.getMediaItemAt(it).mediaId }

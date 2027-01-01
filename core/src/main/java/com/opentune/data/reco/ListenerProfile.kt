@@ -37,6 +37,8 @@ class ListenerProfile(
     private val lastPlayed = HashMap<String, Long>()
     private val songScore = HashMap<String, Double>()
     private val songRepeats = HashMap<String, Double>()
+    private val songPlays = HashMap<String, Int>()
+    private val met = HashSet<String>()
     private val likedArtists = HashMap<String, Int>()
     private val maxLiked: Int
     private val maxScore: Double
@@ -48,6 +50,7 @@ class ListenerProfile(
         // Records come newest first: the play after each one (in time) is the one seen just before it.
         val nextPlay = HashMap<String, Long>()
         for (r in records) {
+            met += r.videoId
             val artist = ListeningSession.artistKey(r.artist)
             if (artist.isEmpty()) continue
             val age = (now - r.playedAt).coerceAtLeast(0)
@@ -62,6 +65,7 @@ class ListenerProfile(
             }
             artistScore.merge(artist, decay * engaged, Double::plus)
             if (engaged > 0) {
+                songPlays.merge(r.videoId, 1, Int::plus)
                 val part = partOf(r.playedAt)
                 artistByPart.getOrPut(artist) { DoubleArray(PARTS) }[part] += decay
                 partTotals[part] += decay
@@ -89,6 +93,12 @@ class ListenerProfile(
      * played through again and again, towards -1 for one skipped each time. 0 when never played.
      */
     fun songAffinity(videoId: String): Double = songScore[videoId]?.let { kotlin.math.tanh(it / 2.5) } ?: 0.0
+
+    /** Whether this song has ever been played, even if only to skip it. */
+    fun hasPlayed(videoId: String): Boolean = videoId in met
+
+    /** How many times this song has been let play, however long ago. */
+    fun plays(videoId: String): Int = songPlays[videoId] ?: 0
 
     /** 0..1: how often the listener has played this song again soon after hearing it. */
     fun repeats(videoId: String): Double = songRepeats[videoId]?.let { 1.0 - exp(-it / 1.5) } ?: 0.0

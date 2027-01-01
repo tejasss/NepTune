@@ -25,4 +25,15 @@ class MoreResultsTest {
     @Test fun aRowTwiceOnOnePageIsAddedOnce() {
         assertEquals(listOf(track("e")), withoutShown(emptyList(), listOf(track("e"), track("e"))))
     }
+
+    @Test fun videosComeAfterTheSongsButNotAfterEverything() {
+        fun video(id: String) = SearchResult.Track(Song(id, "Video $id", "Artist", null, isVideo = true))
+        val top = SearchResult.TopTrack(Song("t", "Top", "Artist", null))
+        assertEquals(
+            listOf("Top result", "Songs", "Videos", "Albums"),
+            sectionsOf(listOf(top, video("x"), track("a"), album("MPREx"), video("y"), track("b"))).map { it.first },
+        )
+        assertEquals(listOf("Videos", "Albums"), sectionsOf(listOf(video("x"), album("MPREx"))).map { it.first })
+        assertEquals(listOf("Songs", "Albums", "Videos"), sectionsOf(listOf(track("a"), album("MPREx"), video("x"))).map { it.first })
+    }
 }

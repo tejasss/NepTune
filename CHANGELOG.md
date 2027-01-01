@@ -10,6 +10,14 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
 
 ## [Unreleased]
 
+- Shuffle no longer keeps opening on the songs you play most. Settings has Shuffle order, under Playback: Balanced
+  (the new default) gives every song its turn, or choose Unplayed first, Favourites first, Forgotten favourites or
+  Random.
+- "Notify me about friends" has moved from the Friends page to Settings, under Account & integrations.
+- Search finds videos too: they're in All and in what shows as you type, not only under Videos, and a playlist's
+  Add songs has them under the songs. Add one like any song, and it plays as audio.
+- A search for Songs goes on loading more as you scroll, instead of ending after the first page.
+
 ## [1.13.6] - 2026-12-31
 
 - Hear of a new version the moment it's out: Settings has "Notify me the moment it's out". It's on already if you
