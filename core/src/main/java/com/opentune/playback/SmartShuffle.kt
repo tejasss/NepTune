@@ -84,9 +84,10 @@ object SmartShuffle {
      * The list a queue was started from. [playlistId] is set when that list
      * is one of the app's own playlists, which "Keep in playlist" adds to.
      * [canMix] is false for a list with no YouTube Music songs (files on the
-     * phone, a server's songs): the engines have nothing to start from.
+     * phone, a server's songs): the engines have nothing to start from. [source] is the list's
+     * "Playing from" label.
      */
-    data class Origin(val token: Long, val songIds: Set<String>, val playlistId: String?, val canMix: Boolean = true)
+    data class Origin(val token: Long, val songIds: Set<String>, val playlistId: String?, val canMix: Boolean = true, val source: String? = null)
 
     private val _origin = MutableStateFlow<Origin?>(null)
     val origin: StateFlow<Origin?> = _origin.asStateFlow()
@@ -106,13 +107,19 @@ object SmartShuffle {
     private var tokens = 0L
 
     /** A queue from [songs] begins. A local playlist's rows carry its id as [Song.playbackSourceId]. */
-    fun startList(songs: List<Song>): Origin {
+    fun startList(songs: List<Song>, source: String? = null): Origin {
         val playlistId = songs.firstOrNull()?.playbackSourceId?.takeIf { id -> LibraryStore.playlist(id) != null }
-        val o = Origin(++tokens, songs.mapTo(HashSet()) { it.videoId }, playlistId, songs.any { isYouTubeId(it.videoId) })
+        val o = Origin(++tokens, songs.mapTo(HashSet()) { it.videoId }, playlistId, songs.any { isYouTubeId(it.videoId) }, source)
         _origin.value = o
         _on.value = false
         kept.clear()
         return o
+    }
+
+    /** The list playing turns out to hold [songs]: it was still loading when it was started. */
+    internal fun grow(songs: List<Song>): Origin? {
+        _origin.value = _origin.value?.copy(songIds = songs.mapTo(HashSet()) { it.videoId })
+        return _origin.value
     }
 
     /** A queue that isn't a list began: a song on its own, a station, a radio. */

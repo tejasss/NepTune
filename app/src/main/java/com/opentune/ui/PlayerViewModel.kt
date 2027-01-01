@@ -375,6 +375,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val remote = remotePick { Connect.playOnRemote(if (picked == null) songs.shuffledForListener() else listOf(songs[picked]) + (songs - songs[picked]).shuffledForListener(), 0) }
         if (!remote) player.playAll(songs, picked ?: 0, shuffle = true, source = source, smart = true, pickedFirst = picked != null)
     }
+    /** The list last started as [source] has loaded whole: see [com.opentune.playback.PlayerConnection.addRestOfList]. */
+    fun addRestOfList(songs: List<Song>, source: String?) = player.addRestOfList(songs, source)
     fun playNext(song: Song) { if (!toRoom(song) && !remotePick { Connect.playNextOnRemote(listOf(song)) }) player.playNext(song) }
     fun addToQueue(song: Song) { if (!toRoom(song) && !remotePick { Connect.addToQueueOnRemote(listOf(song)) }) player.addToQueue(song) }
     // While another of the person's devices plays, these act on it (see Connect);

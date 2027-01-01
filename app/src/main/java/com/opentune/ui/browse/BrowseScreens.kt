@@ -152,6 +152,11 @@ class SongActions(
      * Songs, place, "Playing from" label.
      */
     val smartPlay: (List<Song>, Int, String?) -> Unit = { songs, index, source -> playAll(songs, index, false, source) },
+    /**
+     * All of a list that was started while it was still loading, for the songs it didn't have
+     * yet to join the queue. Songs, and the "Playing from" label it was started with.
+     */
+    val restOfList: (List<Song>, String?) -> Unit = { _, _ -> },
 )
 
 /**
@@ -188,6 +193,7 @@ internal fun SongActions.alsoOnPlay(onPlay: () -> Unit): SongActions = SongActio
     smartShuffle = { songs, source -> onPlay(); smartShuffle(songs, source) },
     smartPlay = { songs, index, source -> onPlay(); smartPlay(songs, index, source) },
     playSong = { song, source -> onPlay(); playSong(song, source) },
+    restOfList = restOfList,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1481,8 +1487,8 @@ fun CollectionScreen(
     val preview = com.opentune.ui.library.rememberPreview(actions)
     val years = rememberReleaseYears(order, loaded?.songs.orEmpty())
     // The whole list in its order; a search narrows [shown] to matches, but a tapped song plays from [ordered].
-    val ordered = remember(loaded, order, removed, years.takeIf { order == ListOrder.RELEASE }) {
-        val songs = loaded?.songs.orEmpty().filter { it.videoId !in removed }
+    val inOrder: (List<Song>) -> List<Song> = { all ->
+        val songs = all.filter { it.videoId !in removed }
         when (order) {
             ListOrder.DEFAULT -> songs
             ListOrder.RECENT -> songs.asReversed()
@@ -1491,11 +1497,18 @@ fun CollectionScreen(
             else -> order.grouped(songs, years) { it }
         }
     }
+    val ordered = remember(loaded, order, removed, years.takeIf { order == ListOrder.RELEASE }) { inOrder(loaded?.songs.orEmpty()) }
     val shown = remember(ordered, query) {
         val q = query.trim()
         if (q.isEmpty()) ordered else ordered.filter { it.title.contains(q, ignoreCase = true) || it.artist.contains(q, ignoreCase = true) }
     }
     com.opentune.ui.components.PreloadCandidates("collection:$browseId", shown.take(3))
+    // A long playlist opened for the first time plays from its first pages at once; the songs
+    // still loading join the queue when they're in. Not when only a search's matches were started.
+    val startList: (List<Song>, String, () -> Unit) -> Unit = { songs, name, start ->
+        start()
+        loader.whenWhole(if (songs.size < ordered.size) null else { whole -> pageActions.restOfList(inOrder(whole.songs), name) })
+    }
 
 
     // Songs picked together (long press, then Select): the bar over the top acts on them.
@@ -1636,12 +1649,12 @@ fun CollectionScreen(
                                             ListPlayRow(
                                                 enabled = c.songs.isNotEmpty(),
                                                 saved = !canAdd && (saved || accountSaved.saved),
-                                                onPlay = { actions.playAll(shown.ifEmpty { c.songs }, 0, false, c.title) },
+                                                onPlay = { shown.ifEmpty { c.songs }.let { list -> startList(list, c.title) { actions.playAll(list, 0, false, c.title) } } },
                                                 showPause = actions.queueSource == c.title && actions.currentVideoId != null && actions.isSounding,
                                                 onToggle = if (actions.queueSource == c.title && actions.currentVideoId != null) actions.togglePlayPause else null,
                                                 busy = actions.queueSource == c.title && actions.currentVideoId != null && actions.isPlaying && !actions.isSounding,
-                                                onShuffle = { if (isAlbum) actions.playAll(shown.ifEmpty { c.songs }, 0, true, c.title) else actions.playPlaylist(shown.ifEmpty { c.songs }, 0, true, c.title) },
-                                                onSmartShuffle = { actions.smartShuffle(shown.ifEmpty { c.songs }, c.title) },
+                                                onShuffle = { shown.ifEmpty { c.songs }.let { list -> startList(list, c.title) { if (isAlbum) actions.playAll(list, 0, true, c.title) else actions.playPlaylist(list, 0, true, c.title) } } },
+                                                onSmartShuffle = { shown.ifEmpty { c.songs }.let { list -> startList(list, c.title) { actions.smartShuffle(list, c.title) } } },
                                                 onSave = when {
                                                     canAdd -> ({ addingSongs = true })
                                                     accountSaved.saved && !saved -> accountSaved.ask
@@ -1666,7 +1679,7 @@ fun CollectionScreen(
                                 itemsIndexed(paged, key = { i, _ -> pagedKeys[i] }) { i, song ->
                                     SongListItem(
                                         song = song,
-                                        onClick = { val (list, at) = playableFrom(ordered, shown, i); if (isAlbum) actions.playAll(list, at, false, c.title) else actions.playPlaylist(list, at, false, c.title) },
+                                        onClick = { val (list, at) = playableFrom(ordered, shown, i); startList(list, c.title) { if (isAlbum) actions.playAll(list, at, false, c.title) else actions.playPlaylist(list, at, false, c.title) } },
                                         isCurrent = song.videoId == actions.currentVideoId,
                                         isPlaying = actions.isPlaying,
                                         leading = if (isAlbum) {

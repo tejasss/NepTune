@@ -476,7 +476,7 @@ class PlayerConnection(private val context: Context) {
         _error.value = null
         _source.value = source
         endSmartShuffle()
-        val origin = if (fromList) SmartShuffle.startList(songs) else { SmartShuffle.clear(); null }
+        val origin = if (fromList) SmartShuffle.startList(songs, source) else { SmartShuffle.clear(); null }
         val mixing = smart && origin != null && origin.canMix
         val shuffled = shuffle || smart || keepShuffle
         val picked = startIndex.coerceIn(songs.indices)
@@ -504,10 +504,39 @@ class PlayerConnection(private val context: Context) {
         // from one shuffled (see albumRunsOn).
         val places = if (fromList) songs.withIndex().associate { it.value.videoId to it.index } else emptyMap()
         val landing = setQueue(controller, ordered, startAt, startPositionMs.coerceAtLeast(0L), places)
+        this.landing = landing
         if (shuffled && !mixing) rememberListOrder(list, ordered.first())
         controller.prepare()
         controller.play()
         if (mixing) startSmartShuffle(origin, songs, seed, landing)
+    }
+
+    /** The queue's songs still on their way to the player (see [setQueue]). */
+    private var landing: Job? = null
+
+    /**
+     * [songs] is the whole of the list last started as [source], which was still loading then:
+     * the songs it didn't have yet join the queue (see [UpcomingShuffle.addRest]). Nothing
+     * happens once something else plays.
+     */
+    fun addRestOfList(songs: List<Song>, source: String?) {
+        scope.launch {
+            landing?.join()
+            val controller = controller ?: return@launch
+            val origin = SmartShuffle.origin.value ?: return@launch
+            val ids = songs.mapTo(HashSet()) { it.videoId }
+            if (origin.source != source || !ids.containsAll(origin.songIds)) return@launch
+            val shown = shownIndex(controller)
+            if (shown !in 0 until controller.mediaItemCount) return@launch
+            // The queue may have been replaced from elsewhere since (a car, a shared link).
+            val current = controller.getMediaItemAt(shown)
+            if (current.mediaId !in origin.songIds && current.queueTier == QueueTier.CONTEXT && !current.toSong().smartShuffle) return@launch
+            if (!UpcomingShuffle.addRest(controller, shown, songs, origin.songIds, source)) return@launch
+            beforeSmart = beforeSmart?.let { UpcomingShuffle.wholeOrder(songs, it) }
+            val whole = SmartShuffle.grow(songs) ?: return@launch
+            if (SmartShuffle.on.value) startSmartShuffle(whole, songs, Random.nextLong())
+            publishShuffle(controller)
+        }
     }
 
     /**

@@ -5,6 +5,7 @@ import androidx.media3.common.Player
 import com.opentune.data.history.History
 import com.opentune.data.library.LibraryStore
 import com.opentune.data.model.QueueTier
+import com.opentune.data.model.Song
 import com.opentune.data.reco.ListenerProfile
 import com.opentune.data.settings.AppSettings
 import kotlin.random.Random
@@ -86,6 +87,57 @@ internal object UpcomingShuffle {
         val restored = QueueShuffle.restore(items, ShuffleMemory::restorable, before) { it.mediaId }
         if (restored != items) replaceAfter(player, from, restored)
     }
+
+    /**
+     * The list playing was still loading when it was started, and [all] of it is here now, in the
+     * list's order; [have] are the ids it was started with. Shuffled, its other songs are mixed
+     * in with those still to come by [order], rather than all coming last: the song at [shown]
+     * and the next one (it may be loading, or blending in already) stay, songs queued by hand
+     * come next, and AutoPlay's last. Smart shuffle's picks still to come leave, as it picks
+     * again for the whole list. Not shuffled, the others follow the list's songs. False when
+     * there was nothing to add, or none of the list is left to come (Up next was cleared).
+     */
+    fun addRest(player: Player, shown: Int, all: List<Song>, have: Set<String>, source: String?, order: (List<MediaItem>) -> List<MediaItem> = ::shuffled): Boolean {
+        val from = shown + 1
+        val items = (from until player.mediaItemCount).map(player::getMediaItemAt)
+        if (items.none { it.queueTier == QueueTier.CONTEXT }) return false
+        val before = ShuffleMemory.before
+        val mixing = before != null || SmartShuffle.on.value
+        val kept = SmartShuffle.kept()
+        val staying = if (!mixing) items else items.filterIndexed { i, it -> i == 0 || it.mediaId in kept || !it.toSong().smartShuffle }
+        val queued = (0 until from).mapTo(HashSet()) { player.getMediaItemAt(it).mediaId }
+        staying.mapTo(queued) { it.mediaId }
+        val rest = all.withIndex().filter { (_, s) -> s.videoId !in have && s.videoId !in queued }
+            .map { (i, s) -> s.copy(queueTier = QueueTier.CONTEXT, queueSource = source).toMediaItem().atListPosition(i) }
+        if (rest.isEmpty()) return false
+        val out = if (mixing) {
+            val (own, others) = staying.drop(1).partition { it.queueTier == QueueTier.CONTEXT || it.toSong().smartShuffle }
+            val (byHand, auto) = others.partition { it.queueTier == QueueTier.USER }
+            staying.take(1) + byHand + order(own + rest) + auto
+        } else {
+            val at = staying.indexOfLast { it.queueTier == QueueTier.CONTEXT } + 1
+            staying.take(at) + rest + staying.drop(at)
+        }
+        if (before != null) {
+            ShuffleMemory.before = wholeOrder(all, before)
+            rest.mapTo(ShuffleMemory.known) { it.mediaId }
+        }
+        val same = items.zip(out).takeWhile { (a, b) -> a === b }.size
+        replaceAfter(player, from + same, out.drop(same))
+        return true
+    }
+
+    /** What shuffle off puts back once the list is [all] here: its order, then what [before] had besides (AutoPlay's). */
+    fun wholeOrder(all: List<Song>, before: List<MediaItem>): List<MediaItem> {
+        val ids = all.mapTo(HashSet()) { it.videoId }
+        return all.map { MediaItem.Builder().setMediaId(it.videoId).build() } + before.filter { it.mediaId !in ids }
+    }
+
+    /** No recall here: what this very shuffle opened with a moment ago would be sent to the back. */
+    private fun shuffled(songs: List<MediaItem>): List<MediaItem> = QueueEngine.shuffle(
+        songs, Random, ListenerProfile.current(History.records.value, LibraryStore.liked.value),
+        style = AppSettings.playback.value.shuffleStyle,
+    ) { it.toSong() }
 
     /**
      * Hands the player [items] as everything after the song at [from] - 1, in chunks for a long
