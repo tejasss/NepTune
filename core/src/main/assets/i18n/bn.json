@@ -4500,5 +4500,15 @@
 "Keep your data safe, or bring it to a new phone": "আপনার ডেটা নিরাপদ রাখুন, বা নতুন ফোনে আনুন",
 "Bring your data here from another phone's online backup": "অন্য ফোনের অনলাইন ব্যাকআপ থেকে আপনার ডেটা এখানে আনুন",
 "Notify me the moment it's out": "বেরোলেই আমাকে জানান",
-"Google's push service brings the word. Without it, NepTune looks about once an hour": "Google-এর পুশ পরিষেবা খবর আনে। তা ছাড়া NepTune প্রায় ঘণ্টায় একবার দেখে"
+"Google's push service brings the word. Without it, NepTune looks about once an hour": "Google-এর পুশ পরিষেবা খবর আনে। তা ছাড়া NepTune প্রায় ঘণ্টায় একবার দেখে",
+"Shuffle order": "শাফলের ক্রম",
+"Which songs come sooner, from the next time you shuffle": "পরের বার শাফল করলে কোন গানগুলো আগে আসবে",
+"Every song gets its turn. Ones you play a lot wait a little longer": "প্রতিটি গানের পালা আসে। বেশি শোনা গানগুলো একটু বেশি অপেক্ষা করে",
+"Unplayed first": "আগে না-শোনা গান",
+"Songs you've never played come first, then the ones you play least": "আগে আসে কখনও না-শোনা গান, তারপর সবচেয়ে কম শোনা গান",
+"Favourites first": "আগে প্রিয় গান",
+"The songs you play most come first": "আপনার সবচেয়ে বেশি শোনা গান আগে আসে",
+"Songs you used to play and haven't heard in weeks come first": "যে গান আগে শুনতেন কিন্তু কয়েক সপ্তাহ শোনেননি, সেগুলো আগে আসে",
+"Random": "এলোমেলো",
+"What you've played before makes no difference": "আগে কী শুনেছেন তাতে কিছু যায় আসে না"
 }

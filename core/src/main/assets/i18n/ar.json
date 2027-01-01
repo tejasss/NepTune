@@ -4569,5 +4569,15 @@
 "Keep your data safe, or bring it to a new phone": "احفظ بياناتك بأمان، أو انقلها إلى هاتف جديد",
 "Bring your data here from another phone's online backup": "أحضر بياناتك إلى هنا من نسخة هاتف آخر عبر الإنترنت",
 "Notify me the moment it's out": "إشعاري فور صدوره",
-"Google's push service brings the word. Without it, NepTune looks about once an hour": "تنقل خدمة Google الخبر. من دونها يتحقق NepTune مرة كل ساعة تقريبًا"
+"Google's push service brings the word. Without it, NepTune looks about once an hour": "تنقل خدمة Google الخبر. من دونها يتحقق NepTune مرة كل ساعة تقريبًا",
+"Shuffle order": "ترتيب التشغيل العشوائي",
+"Which songs come sooner, from the next time you shuffle": "الأغاني التي تأتي أولًا، بدءًا من المرة التالية للتشغيل العشوائي",
+"Every song gets its turn. Ones you play a lot wait a little longer": "لكل أغنية دورها. الأغاني التي تشغّلها كثيرًا تنتظر قليلًا",
+"Unplayed first": "غير المسموعة أولًا",
+"Songs you've never played come first, then the ones you play least": "الأغاني التي لم تشغّلها قط أولًا، ثم الأقل تشغيلًا",
+"Favourites first": "المفضلة أولًا",
+"The songs you play most come first": "الأغاني الأكثر تشغيلًا تأتي أولًا",
+"Songs you used to play and haven't heard in weeks come first": "الأغاني التي كنت تشغّلها ولم تسمعها منذ أسابيع تأتي أولًا",
+"Random": "عشوائي",
+"What you've played before makes no difference": "ما شغّلته من قبل لا يؤثر"
 }

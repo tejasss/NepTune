@@ -4569,5 +4569,15 @@
 "Keep your data safe, or bring it to a new phone": "Gardez vos données en sécurité ou emportez-les sur un nouveau téléphone",
 "Bring your data here from another phone's online backup": "Récupérez vos données depuis la sauvegarde en ligne d'un autre téléphone",
 "Notify me the moment it's out": "Me prévenir dès sa sortie",
-"Google's push service brings the word. Without it, NepTune looks about once an hour": "Le service de Google transmet l'annonce. Sans lui, NepTune vérifie environ une fois par heure"
+"Google's push service brings the word. Without it, NepTune looks about once an hour": "Le service de Google transmet l'annonce. Sans lui, NepTune vérifie environ une fois par heure",
+"Shuffle order": "Ordre aléatoire",
+"Which songs come sooner, from the next time you shuffle": "Quels titres passent plus tôt, dès la prochaine lecture aléatoire",
+"Every song gets its turn. Ones you play a lot wait a little longer": "Chaque titre a son tour. Ceux que vous écoutez beaucoup attendent un peu plus",
+"Unplayed first": "Jamais écoutés d'abord",
+"Songs you've never played come first, then the ones you play least": "D'abord les titres jamais écoutés, puis les moins écoutés",
+"Favourites first": "Favoris d'abord",
+"The songs you play most come first": "Les titres que vous écoutez le plus passent en premier",
+"Songs you used to play and haven't heard in weeks come first": "Les titres que vous écoutiez et n'avez pas entendus depuis des semaines passent en premier",
+"Random": "Au hasard",
+"What you've played before makes no difference": "Ce que vous avez déjà écouté ne change rien"
 }

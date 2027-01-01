@@ -104,6 +104,7 @@ import com.opentune.data.settings.PlayerBackground
 import com.opentune.data.settings.PlayerStyle
 import com.opentune.data.settings.Recommender
 import com.opentune.data.settings.SEED_COLORS
+import com.opentune.data.settings.ShuffleStyle
 import com.opentune.data.settings.ThemeMode
 import com.opentune.data.settings.VolumeLevel
 import com.opentune.data.sponsorblock.SponsorBlock
@@ -553,6 +554,7 @@ private fun settingsSections(
     var fontDialog by remember { mutableStateOf(false) }
     var languageDialog by remember { mutableStateOf(false) }
     var recommenderDialog by remember { mutableStateOf(false) }
+    var shuffleStyleDialog by remember { mutableStateOf(false) }
     var historyTargetDialog by remember { mutableStateOf(false) }
     var followedDialog by remember { mutableStateOf(false) }
     var hiddenDialog by remember { mutableStateOf(false) }
@@ -783,6 +785,16 @@ private fun settingsSections(
                 AppSettings.updatePlayback { it.copy(recommender = r) }
             },
             onDismiss = { recommenderDialog = false },
+        )
+    }
+    if (shuffleStyleDialog) {
+        ChoiceSheet(
+            title = "Shuffle order",
+            options = ShuffleStyle.entries,
+            selected = pb.shuffleStyle,
+            label = { "${it.label} · ${it.summary}" },
+            onSelect = { s -> AppSettings.updatePlayback { it.copy(shuffleStyle = s) } },
+            onDismiss = { shuffleStyleDialog = false },
         )
     }
     if (controlStyleDialog && ui.playerStyle != PlayerStyle.APPLE_MUSIC) {
@@ -1391,6 +1403,11 @@ private fun settingsSections(
                     ToggleRow("Songs, not music videos", pb.songsOnly, { v -> AppSettings.updatePlayback { it.copy(songsOnly = v) } },
                         summary = "Plays one version of each song in radio and mixes",
                         icon = ImageVector.vectorResource(AppIcons.MusicNote))
+                },
+                Entry("Shuffle order", "shuffle random balanced unplayed new songs never played favourites favorites most played forgotten repeat same songs again algorithm") {
+                    NavRow("Shuffle order", { shuffleStyleDialog = true },
+                        summary = "Which songs come sooner, from the next time you shuffle",
+                        icon = ImageVector.vectorResource(AppIcons.Shuffle), value = pb.shuffleStyle.label)
                 },
                 Entry("Smart shuffle", "shuffle similar songs mix recommendations playlist album sparkle") {
                     ToggleRow("Smart shuffle", pb.smartShuffle, { v -> AppSettings.updatePlayback { it.copy(smartShuffle = v) } }, summary = "Mixes similar songs in at random places", icon = ImageVector.vectorResource(AppIcons.AutoAwesome))

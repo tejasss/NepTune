@@ -88,9 +88,11 @@ Everything NepTune does, in detail. The short version is in the [README](../READ
   each feel different under your finger (a riffle, a loop closing, a
   swell) and move in their own way as they change.
 - **Shuffle that doesn't bunch.** Artists (featured ones too), albums, films
-  and other versions of a song are spread apart. Songs you just heard or
-  usually skip wait longer, favourites you haven't played in weeks come
-  sooner, shuffling again doesn't open on the same songs, and where the app
+  and other versions of a song are spread apart. Settings → Playback →
+  Shuffle order says which songs come sooner: Balanced (every song gets its
+  turn, ones you play a lot wait a little), Unplayed first, Favourites first,
+  Forgotten favourites or Random. Songs you just heard or usually skip wait
+  longer (except with Random), shuffling again doesn't open on the same songs, and where the app
   has read how songs sound, tempo, key and energy change gently. The
   ordering happens on your device. Smart shuffle's added songs come after
   anywhere from one to seven of the list's own, about one in four overall,
