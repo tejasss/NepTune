@@ -37,7 +37,7 @@ import java.io.File
  */
 object FriendPush {
     @Serializable
-    private data class Saved(val on: Boolean = false, val asked: Boolean = false, val token: String = "", val key: String = "", val at: Long = 0)
+    private data class Saved(val on: Boolean = false, val token: String = "", val key: String = "", val at: Long = 0)
 
     enum class Result { ON, NO_GOOGLE, NO_SERVER }
 
@@ -46,40 +46,34 @@ object FriendPush {
     private var file: File? = null
     private val _on = MutableStateFlow(false)
     val on = _on.asStateFlow()
-    /** Whether the Friends page still has to offer it. */
-    private val _offer = MutableStateFlow(true)
-    val offer = _offer.asStateFlow()
 
     /** Kept out of backups: another phone has its own answer, and its own token. */
     fun init(context: Context) {
         file = File(context.noBackupFilesDir, "friend_push.json")
         saved = runCatching { json.decodeFromString<Saved>(file!!.readText()) }.getOrDefault(Saved())
-        show()
+        _on.value = saved.on
         // Before anything of Firebase's runs: a message can be what started the app.
         if (saved.on) Firebase.start(context)
     }
 
-    private fun show() { _on.value = saved.on; _offer.value = !saved.on && !saved.asked }
     private fun keep(s: Saved) {
         saved = s
-        show()
+        _on.value = s.on
         file?.let { f -> runCatching { val t = File(f.path + ".tmp"); t.writeText(json.encodeToString(Saved.serializer(), s)); t.renameTo(f) } }
     }
-
-    fun notNow() = keep(saved.copy(asked = true))
 
     suspend fun turnOn(context: Context): Result {
         Firebase.start(context)
         val token = token() ?: return Result.NO_GOOGLE
         if (!tell(token, on = true)) return Result.NO_SERVER
-        keep(Saved(on = true, asked = true, token = token, key = TasteMatches.publicKey(), at = System.currentTimeMillis()))
+        keep(Saved(on = true, token = token, key = TasteMatches.publicKey(), at = System.currentTimeMillis()))
         return Result.ON
     }
 
     /** Off at once here; the server and Google are told if they can be, and let go of it themselves in time. */
     suspend fun turnOff() {
         val token = saved.token
-        keep(Saved(asked = true))
+        keep(Saved())
         if (token.isNotEmpty()) tell(token, on = false)
         // Google forgets this phone altogether, unless it's still to hear of updates.
         if (!UpdatePush.on.value) {

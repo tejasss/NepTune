@@ -194,7 +194,7 @@ Everything NepTune does, in detail. The short version is in the [README](../READ
   follower, block and unblock; someone who already has your card may keep it. There's no account:
   messages travel over the same public relays rooms use and through NepTune's own server, signed by the
   sender and sealed so only the other phone can open them, and are dropped after about a week. They're picked up
-  when NepTune is opened. "Notify me about friends", off until you turn it on, also says so while it's closed: the server
+  when NepTune is opened. "Notify me about friends" in Settings, under Account & integrations, off until you turn it on, also says so while it's closed: the server
   has Google's push service wake the app with a signal that something came, never who or what, and the app
   fetches and opens it itself. It needs Google Play services. Both of you need 1.13.1 or newer to be told
   who added you: older versions take a shared card, and don't say when they've added someone. "Send link" makes a short link:

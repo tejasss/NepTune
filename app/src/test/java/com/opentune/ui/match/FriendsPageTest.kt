@@ -355,22 +355,6 @@ class FriendsPageTest {
 
     // ---- Notifications ----
 
-    @Test fun notificationsAreOfferedOnceAndSwitchedBelow() {
-        var turned: Boolean? = null; var refused = false
-        show { FriendsPage(circle, me, PaddingValues(), {}, actions = FriendActions(notify = { turned = it }, noNotify = { refused = true }), offerTelling = true) }
-        save("friends-notify-offer")
-        shows("Google's push service carries only a signal")
-        compose.onNodeWithText("Turn on").performClick(); assertEquals(true, turned)
-        compose.onAllNodesWithText("Not now")[1].performClick(); assertTrue(refused)
-    }
-
-    @Test fun theSwitchTurnsThemOff() {
-        var turned: Boolean? = null
-        show { FriendsPage(Circle(), me, PaddingValues(), {}, actions = FriendActions(notify = { turned = it }), told = true) }
-        compose.onAllNodesWithText("Know when a friend adds you?").assertCountIs(0)
-        compose.onNodeWithText("Notify me about friends").performClick(); assertEquals(false, turned)
-    }
-
     @Test fun aNotificationNamesThemAndOpensFriends() {
         val app = ApplicationProvider.getApplicationContext<android.app.Application>()
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -385,6 +369,6 @@ class FriendsPageTest {
     @Test fun nothingOfFirebaseStartsUntilItsTurnedOn() {
         com.opentune.push.FriendPush.init(ApplicationProvider.getApplicationContext())
         assertTrue(com.google.firebase.FirebaseApp.getApps(ApplicationProvider.getApplicationContext()).isEmpty())
-        assertTrue(!com.opentune.push.FriendPush.on.value && com.opentune.push.FriendPush.offer.value)
+        assertTrue(!com.opentune.push.FriendPush.on.value)
     }
 }

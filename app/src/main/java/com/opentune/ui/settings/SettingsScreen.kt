@@ -1046,6 +1046,7 @@ private fun settingsSections(
                 Entry("Your devices", "connect devices watch wear computer web player remote control move music pair") {
                     NavRow("Your devices", onOpenConnect, summary = "See and control what plays on your computer and watch", leading = { ServiceMark(ServiceKind.Devices) })
                 },
+                Entry("Notify me about friends", "friends notification push alert follow added card taste match") { FriendAlertRow() },
                 Entry("Open YouTube Music links", "open links shared share music.youtube.com youtube music default app supported links verified browser handle") {
                     // Only the listener can turn this on, in Android's own page; the row says where it stands
                     // and reads it again on the way back from that page.

@@ -97,6 +97,21 @@ class AccountPageTest {
         compose.onNodeWithText("Instructions").assertExists()
     }
 
+    @Test fun friendNotificationsAreSwitchedHere() {
+        AppSettings.init(context)
+        LibraryStore.init(context)
+        compose.setContent {
+            OpenTuneTheme(ThemeSettings().copy(mode = ThemeMode.DARK, dynamicColor = false)) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    SettingsScreen(PaddingValues(), onBack = {}, onOpenEqualizer = {}, onOpenReplay = {}, startPage = "account")
+                }
+            }
+        }
+        val list = compose.onNode(hasScrollToNodeAction())
+        list.performScrollToNode(hasText("Google's push service carries only a signal", substring = true))
+        compose.onNodeWithText("Notify me about friends").assertExists()
+    }
+
     @Test fun movingASourceChangesTheOrder() {
         AppSettings.init(context)
         AddonStore.init(context)

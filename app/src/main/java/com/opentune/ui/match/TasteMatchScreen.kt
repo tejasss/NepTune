@@ -2,8 +2,6 @@ package com.opentune.ui.match
 
 import android.content.Intent
 import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -94,13 +92,11 @@ import com.opentune.data.match.TasteMatches.Status
 import com.opentune.data.metadata.ArtistGenres
 import com.opentune.data.model.Song
 import com.opentune.data.reco.SongIdentity
-import com.opentune.data.releases.NewReleases
 import com.opentune.data.settings.AppSettings
 import com.opentune.data.together.Channel
 import com.opentune.data.together.Channels
 import com.opentune.data.together.Together
 import com.opentune.i18n.Tr
-import com.opentune.push.FriendPush
 import com.opentune.ui.browse.SongActions
 import com.opentune.ui.components.FloatingCard
 import com.opentune.ui.components.FloatingDialog
@@ -113,7 +109,6 @@ import com.opentune.ui.components.SheetButton
 import com.opentune.ui.components.SheetTone
 import com.opentune.ui.components.SongListItem
 import com.opentune.ui.components.SongRowPlaceholder
-import com.opentune.ui.components.ToggleRow
 import com.opentune.ui.components.UpdateDot
 import com.opentune.ui.library.songCount
 import com.opentune.ui.theme.AppIcons
@@ -242,13 +237,9 @@ fun TasteMatchScreen(contentPadding: PaddingValues, incoming: String?, onBack: (
     if (scanning) com.opentune.ui.account.CodesDialog({ scanning = false }, taste = ::take)
     if (showingCode) MyCodeSheet(mine) { showingCode = false }
 
-    val notified by FriendPush.on.collectAsState()
-    val offering by FriendPush.offer.collectAsState()
-    val notify = rememberNotifySwitch()
     val agreed: (String, () -> Unit) -> Unit = { whose, go -> if (TasteMatches.nameAgreed) go() else ask = Ask.Name(whose, asking = true, go) }
     FriendsPage(
         circle, mine, contentPadding, onBack, channels,
-        told = notified, offerTelling = offering && (circle.friends + circle.followers + circle.following).isNotEmpty(),
         actions = FriendActions(
             open = onOpen,
             scan = {
@@ -266,8 +257,6 @@ fun TasteMatchScreen(contentPadding: PaddingValues, incoming: String?, onBack: (
             block = { ask = Ask.Block(it) },
             unblock = { key, name -> ask = Ask.Unblock(key, name) },
             looked = TasteMatches::looked,
-            notify = notify,
-            noNotify = FriendPush::notNow,
             channel = { c -> c.room?.let { com.opentune.ui.Links.open(Channels.link(it, c.name)) } },
         ),
     )
@@ -428,9 +417,6 @@ internal class FriendActions(
     val removeFollower: (Person) -> Unit = {},
     val block: (Person) -> Unit = {},
     val unblock: (String, String) -> Unit = { _, _ -> },
-    /** Notifications when friends write, on or off. */
-    val notify: (Boolean) -> Unit = {},
-    val noNotify: () -> Unit = {},
     /** These new followers have been on screen. */
     val looked: (List<String>) -> Unit = {},
     val channel: (Channel) -> Unit = {},
@@ -456,8 +442,6 @@ internal fun FriendsPage(
     channels: List<Channel> = emptyList(),
     actions: FriendActions = FriendActions(),
     startOn: FriendsTab = FriendsTab.FRIENDS,
-    told: Boolean = false,
-    offerTelling: Boolean = false,
 ) {
     var tab by rememberSaveable { mutableStateOf(startOn) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -483,7 +467,6 @@ internal fun FriendsPage(
             }
         }
         items(circle.requests, key = { "wants-${it.key}" }) { p -> RequestCard(p, mine, actions) }
-        if (offerTelling) item(key = "offer") { NotifyCard(actions) }
         item(key = "tabs") {
             PrimaryTabRow(tab.ordinal, containerColor = Color.Transparent) {
                 for (t in FriendsTab.entries) {
@@ -520,12 +503,6 @@ internal fun FriendsPage(
                 }
             }
         }
-        item(key = "telling") {
-            Spacer(Modifier.height(16.dp))
-            GroupCard {
-                ToggleRow("Notify me about friends", told, actions.notify, summary = "When someone adds you, asks for your card or sends theirs", icon = ImageVector.vectorResource(AppIcons.Notifications))
-            }
-        }
         if (circle.blocked.isNotEmpty()) {
             item(key = "blocked-head") { SectionHeader("Blocked") }
             item(key = "blocked") {
@@ -534,58 +511,6 @@ internal fun FriendsPage(
         }
     }
     more?.let { p -> PersonSheet(p, actions) { more = null } }
-}
-
-/** Offered once, to someone who has anyone here: what it does, and what Google gets to know of it. */
-@Composable
-private fun NotifyCard(actions: FriendActions) {
-    Column(
-        Modifier.padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 8.dp).fillMaxWidth().clip(AppShapes.extraLarge)
-            .background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp),
-    ) {
-        Text("Know when a friend adds you?", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "NepTune can notify you while it's closed. Google's push service carries only a signal that something came, never who or what.",
-            Modifier.padding(top = 4.dp, bottom = 12.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SheetButton("Not now", onClick = actions.noNotify, modifier = Modifier.weight(1f))
-            SheetButton("Turn on", onClick = { actions.notify(true) }, tone = SheetTone.Primary, modifier = Modifier.weight(1f))
-        }
-    }
-}
-
-/** Turns [FriendPush] on or off, asking Android's leave to notify first. */
-@Composable
-private fun rememberNotifySwitch(): (Boolean) -> Unit {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    fun turnOn() {
-        if (busy) return
-        busy = true
-        scope.launch {
-            try {
-                when (FriendPush.turnOn(context.applicationContext)) {
-                    FriendPush.Result.ON -> { Pills.done(Tr.t("You'll be notified about friends"), context); com.opentune.push.UpdatePush.visit(context) }
-                    FriendPush.Result.NO_GOOGLE -> Pills.error(Tr.t("Couldn't turn it on. It needs Google Play services and a connection."), context)
-                    FriendPush.Result.NO_SERVER -> Pills.error(Tr.t("Couldn't reach NepTune's server. Check your connection and try again."), context)
-                }
-            } finally {
-                busy = false
-            }
-        }
-    }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { yes ->
-        if (yes) turnOn() else Pills.info(Tr.t("Allow notifications for NepTune in your phone's settings first"), context)
-    }
-    return { on ->
-        when {
-            !on -> scope.launch { FriendPush.turnOff(); com.opentune.push.UpdatePush.visit(context) }
-            NewReleases.canNotify(context) -> turnOn()
-            else -> ask.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
 }
 
 /** One of the three ways to add someone, side by side so the lists keep the page. */

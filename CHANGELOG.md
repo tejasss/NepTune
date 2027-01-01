@@ -10,6 +10,8 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
 
 ## [Unreleased]
 
+- "Notify me about friends" has moved from the Friends page to Settings, under Account & integrations.
+
 ## [1.13.6] - 2026-12-31
 
 - Hear of a new version the moment it's out: Settings has "Notify me the moment it's out". It's on already if you
