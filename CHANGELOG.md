@@ -10,6 +10,8 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
 
 ## [Unreleased]
 
+## [1.14.1] - 2027-01-01
+
 - Shuffling a long playlist the first time it's opened takes in all of it. It starts at once as before, and the songs
   still loading are mixed in when they arrive; Play gets them too.
 
