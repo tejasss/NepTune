@@ -10,6 +10,9 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
 
 ## [Unreleased]
 
+- Shuffling a long playlist the first time it's opened takes in all of it. It starts at once as before, and the songs
+  still loading are mixed in when they arrive; Play gets them too.
+
 ## [1.14.0] - 2027-01-01
 
 - Shuffle no longer keeps opening on the songs you play most. Settings has Shuffle order, under Playback: Balanced

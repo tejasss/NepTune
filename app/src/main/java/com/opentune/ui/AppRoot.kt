@@ -323,6 +323,7 @@ fun AppRoot(vm: PlayerViewModel) {
             smartShuffle = { songs, source -> vm.smartShuffle(songs, source) },
             smartPlay = { songs, index, source -> vm.smartShuffle(songs, source, first = index) },
             playSong = { song, source -> vm.play(song, source) },
+            restOfList = { songs, source -> vm.addRestOfList(songs, source) },
         )
     }
     val openItem: (ShelfItem) -> Unit = remember(nav, vm) { { item ->

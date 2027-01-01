@@ -1,7 +1,6 @@
 package com.opentune.ui.browse
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import com.opentune.data.Collection
 import com.opentune.data.ContentFilter
 import com.opentune.data.MusicRepository
@@ -10,8 +9,11 @@ import com.opentune.data.library.LibraryCache
 import com.opentune.data.model.UiState
 import com.opentune.ui.friendlyError
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -45,6 +47,10 @@ internal class CollectionLoader(
     val state = _state.asStateFlow()
     private var job: Job? = null
 
+    /** Not the ViewModel's own, which ends with the page: see [onCleared]. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var waiting: ((Collection) -> Unit)? = null
+
     /** The preview is a whole list (kept, or read to its end), not the first pages of one. */
     private var complete = seed != null
 
@@ -54,12 +60,24 @@ internal class CollectionLoader(
     init { reload(force = false) }
 
     /**
+     * The list was started as it stands: [use] is given all of it once it's in, when some is
+     * still to come, even if the page is left first. Should a page fail, it's given what there
+     * is, and the whole after a retry. Takes the place of an earlier one; null only drops that.
+     */
+    fun whenWhole(use: ((Collection) -> Unit)?) { waiting = use.takeIf { !complete } }
+
+    override fun onCleared() {
+        val reading = job?.takeIf { waiting != null && it.isActive }
+        if (reading == null) scope.cancel() else reading.invokeOnCompletion { scope.cancel() }
+    }
+
+    /**
      * Reads the page again. [force] (Refresh, Retry) always goes to YouTube Music, past the copy
      * kept, which it then replaces; otherwise a whole list checked moments ago is left as it is.
      */
     fun reload(force: Boolean = true) {
         job?.cancel()
-        job = viewModelScope.launch {
+        job = scope.launch {
             try {
                 if (_preview.value == null) {
                     cached()?.let {
@@ -84,12 +102,15 @@ internal class CollectionLoader(
                 // Unchanged: the same list stays, so nothing on the page is drawn again.
                 if (read != _preview.value) _preview.value = read
                 _state.value = UiState.Success(_preview.value ?: read)
+                waiting?.invoke(_preview.value ?: read)
+                waiting = null
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 val shown = _preview.value
                 // A quiet check that couldn't reach YouTube Music leaves the whole list as it was.
                 _state.value = if (complete && shown != null && !force) UiState.Success(shown) else UiState.Error(friendlyError(e))
+                if (!complete && shown != null) waiting?.invoke(shown)
             }
         }
     }

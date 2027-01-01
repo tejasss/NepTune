@@ -134,4 +134,53 @@ class CollectionLoaderTest {
         ShadowLooper.idleMainLooper()
         assertEquals(250, loader.preview.value?.songs?.size)
     }
+
+    // ---- A list started while it loads ----
+
+    @Test fun aListStartedWhileLoadingIsGivenWholeEvenOnceThePageIsLeft() {
+        val later = CompletableDeferred<Collection>()
+        val store = androidx.lifecycle.ViewModelStore()
+        val loader = loader(fetch = { progress -> progress(first); later.await() }).also { store.put("page", it) }
+        ShadowLooper.idleMainLooper()
+        val given = mutableListOf<Int>()
+        loader.whenWhole { given += it.songs.size }
+        store.clear()
+        ShadowLooper.idleMainLooper()
+        assertEquals(emptyList<Int>(), given)
+        later.complete(whole)
+        ShadowLooper.idleMainLooper()
+        assertEquals(listOf(250), given)
+    }
+
+    @Test fun leavingAPageNothingWasStartedFromStopsReadingIt() {
+        var stopped = false
+        val store = androidx.lifecycle.ViewModelStore()
+        loader(fetch = { progress -> progress(first); try { kotlinx.coroutines.awaitCancellation() } finally { stopped = true } }).also { store.put("page", it) }
+        ShadowLooper.idleMainLooper()
+        store.clear()
+        ShadowLooper.idleMainLooper()
+        assertTrue(stopped)
+    }
+
+    @Test fun aFailedPageGivesWhatCameAndARetryTheRest() {
+        val later = CompletableDeferred<Collection>()
+        var attempts = 0
+        val loader = loader(fetch = { progress -> progress(first); if (attempts++ == 0) later.await() else whole })
+        ShadowLooper.idleMainLooper()
+        val given = mutableListOf<Int>()
+        loader.whenWhole { given += it.songs.size }
+        later.completeExceptionally(java.io.IOException("Page timed out"))
+        ShadowLooper.idleMainLooper()
+        loader.reload()
+        ShadowLooper.idleMainLooper()
+        assertEquals(listOf(1, 250), given)
+    }
+
+    @Test fun aWholeListHasNothingMoreToGive() {
+        val loader = loader(fetch = { whole }, cached = kept(whole, ago = 30_000))
+        ShadowLooper.idleMainLooper()
+        loader.whenWhole { fail("it was whole when it was started") }
+        loader.reload()
+        ShadowLooper.idleMainLooper()
+    }
 }
