@@ -5,6 +5,8 @@ import com.opentune.data.DebugLog as Log
 import com.opentune.data.innertube.Innertube
 import com.opentune.data.innertube.InnertubeParser
 import com.opentune.data.library.LibraryStore
+import com.opentune.data.model.SearchFilter
+import com.opentune.data.model.SearchResult
 import com.opentune.data.model.Song
 import com.opentune.data.settings.Recommender
 import com.opentune.data.spotify.PlaylistImport
@@ -112,6 +114,16 @@ object Recommendations {
     }
 
     private fun artistKey(artist: String) = mainArtist(artist).lowercase().filter { it.isLetterOrDigit() }
+
+    /** YouTube Music's songs by [seed]'s artist, what its search finds first: for when nothing knows what goes after the song itself. */
+    suspend fun sameArtist(seed: Song): List<Song> = withContext(Dispatchers.IO) {
+        val artist = mainArtist(seed.artist)
+        val found = InnertubeParser.parseSearchPage(Innertube.search(artist.ifBlank { seed.title }, SearchFilter.SONGS.params), includeVideos = false)
+            .rows.mapNotNull { (it as? SearchResult.Track)?.song }
+        // A name of common words also finds other people's songs; a channel that isn't an artist finds only those.
+        val theirs = found.filter { artistKey(it.artist) == artistKey(artist) }.takeIf { it.size >= ENOUGH } ?: found
+        notRecent(LibraryStore.hidden.value.songs(ContentFilter.songs(theirs)))
+    }
 
     suspend fun youtube(videoId: String): List<Song> = withContext(Dispatchers.IO) {
         LibraryStore.hidden.value.songs(ContentFilter.songs(InnertubeParser.parseWatchQueue(Innertube.next(videoId), songsOnly = com.opentune.data.settings.AppSettings.playback.value.songsOnly)))

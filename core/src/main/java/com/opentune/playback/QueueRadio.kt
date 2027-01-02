@@ -1,5 +1,6 @@
 package com.opentune.playback
 
+import android.os.SystemClock
 import androidx.media3.common.Player
 import com.opentune.data.DebugLog as Log
 import com.opentune.data.history.History
@@ -12,6 +13,7 @@ import com.opentune.data.podcasts.Podcasts
 import com.opentune.data.radio.Radio
 import com.opentune.data.reco.Recommendations
 import com.opentune.data.settings.AppSettings
+import com.opentune.data.settings.Recommender
 import com.opentune.data.subsonic.Subsonic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -26,14 +28,21 @@ import kotlinx.coroutines.withContext
  * Carries the queue on with radio as it nears its end, so the music doesn't stop. On the main
  * thread, like the player.
  */
-internal class QueueRadio(private val scope: CoroutineScope, private val player: () -> Player?) {
+internal class QueueRadio(
+    private val scope: CoroutineScope,
+    private val player: () -> Player?,
+    /** What to follow a song with, from the recommender chosen in Settings. */
+    private val recommend: suspend (Song, Recommender) -> List<Song> = { song, engine -> Recommendations.after(song, engine).songs },
+    /** More by the song's artist, for one the recommender has nothing after. */
+    private val sameArtist: suspend (Song) -> List<Song> = Recommendations::sameArtist,
+) {
     private var radioJob: Job? = null
     private var radioSeed: String? = null
     /** The radio job is waiting before its next round, so a connection coming back can start it at once. */
     private var radioWaiting = false
 
-    /** Seeds whose radio added nothing new; asking again would only repeat that. */
-    private val exhaustedSeeds = mutableSetOf<String>()
+    /** Seeds there was nothing new after, and when: asking again at once would only repeat that. */
+    private val exhaustedSeeds = mutableMapOf<String, Long>()
 
     /** Every track queued since the service started, for "don't repeat songs". */
     private val sessionIds = mutableSetOf<String>()
@@ -65,8 +74,14 @@ internal class QueueRadio(private val scope: CoroutineScope, private val player:
      * (from search, or Start radio) always gets its radio, as in YouTube Music: with
      * AutoPlay off it otherwise played alone and stopped, with an empty queue. AutoPlay
      * decides whether music carries on after an album or playlist that was chosen.
+     *
+     * A queue on repeat never ends, so it's left as it is, except when it's one song:
+     * repeat left on for an album days ago is still on, and a song picked in Search then
+     * went round by itself. It gets its songs, and repeat goes on as set: over all of
+     * them, or over the one until it's turned off.
      */
     private fun radioWanted(player: Player): Boolean {
+        if (player.repeatMode != Player.REPEAT_MODE_OFF && player.mediaItemCount > 1) return false
         if (AppSettings.playback.value.autoplay) return true
         val chosen = (0 until player.mediaItemCount).count { player.getMediaItemAt(it).queueTier != QueueTier.AUTOPLAY }
         return chosen == 1
@@ -75,12 +90,11 @@ internal class QueueRadio(private val scope: CoroutineScope, private val player:
     /**
      * Append radio for the last queued track once playback nears the end, so
      * the music doesn't stop. Starting a single song goes through here too:
-     * a one-track queue is already "near the end". With repeat on the queue
-     * never ends, so there is nothing to extend.
+     * a one-track queue is already "near the end".
      */
     fun extendIfNeeded() {
         val player = player() ?: return
-        if (!radioWanted(player) || player.repeatMode != Player.REPEAT_MODE_OFF) return
+        if (!radioWanted(player)) return
         val remaining = player.upcomingPlayOrder().size - 1
         if (!Autoplay.shouldExtend(remaining, player.mediaItemCount)) return
         val seedItem = player.getMediaItemAt(player.mediaItemCount - 1)
@@ -89,7 +103,7 @@ internal class QueueRadio(private val scope: CoroutineScope, private val player:
         // server carries on with more of the server's songs, picked at random.
         if (LocalMusic.isLocal(seed) || Radio.isRadio(seed) || com.opentune.data.audiobooks.Audiobooks.isChapter(seed) ||
             com.opentune.data.podcasts.PodcastFeeds.isFeedEpisode(seed)) return
-        if (seed in exhaustedSeeds) return
+        exhaustedSeeds[seed]?.let { if (SystemClock.elapsedRealtime() - it < EXHAUSTED_MS) return }
         if (radioJob?.isActive == true && radioSeed == seed) return
 
         // A request for an older seed is answering a queue that no longer exists.
@@ -113,24 +127,22 @@ internal class QueueRadio(private val scope: CoroutineScope, private val player:
             val queuedAtStart = queue.mapTo(HashSet()) { it.videoId }
             fun usable(song: Song): Boolean = song.videoId !in queuedAtStart &&
                     !LibraryStore.isDisliked(song.videoId) && !LibraryStore.hidden.value.hides(song.videoId, song.artist)
+            // Something asked this round didn't answer, rather than having nothing.
+            var failed = false
             fun ask() = seeds.mapIndexed { index, song ->
                 async {
                     var answer = emptyList<Song>()
                     val waits = if (index == 0) RADIO_RETRY_MS else longArrayOf(0)
                     for ((attempt, wait) in waits.withIndex()) {
                         if (wait > 0) delay(wait)
-                        answer = try {
-                            kotlinx.coroutines.withTimeoutOrNull(RADIO_REQUEST_MS) {
-                                if (Subsonic.isSubsonic(song.videoId)) Subsonic.randomSongs(RADIO_FROM_SERVER)
-                                else Recommendations.after(song, engine).songs
-                            }.orEmpty()
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            Log.w(TAG, "Radio for ${song.videoId} failed (try ${attempt + 1})", e)
-                            emptyList()
+                        val got = answered("Radio for ${song.videoId}, try ${attempt + 1},") {
+                            if (Subsonic.isSubsonic(song.videoId)) Subsonic.randomSongs(RADIO_FROM_SERVER)
+                            else recommend(song, engine)
                         }
-                        if (answer.any(::usable)) break
+                        if (got == null) { failed = true; continue }
+                        // An answer with nothing in it is still the answer.
+                        answer = got
+                        break
                     }
                     answer
                 }
@@ -157,8 +169,23 @@ internal class QueueRadio(private val scope: CoroutineScope, private val player:
                 if (!radioWanted(player) || count == 0 || player.getMediaItemAt(count - 1).mediaId != seed) return@launch
                 // Paused a long while, or the last song over: stop asking; playing again asks afresh.
                 if (round >= Autoplay.EAGER_ROUNDS && (!player.playWhenReady || player.playbackState == Player.STATE_ENDED)) return@launch
+                failed = false
                 ready = Autoplay.readyRadios(ask(), ::usable)
-                if (ready.any { it.isNotEmpty() }) break
+                if (ready.any { it.any(::usable) }) break
+                // Nothing goes after this song: the recommender doesn't know it, sent only the song
+                // itself back, or keeps failing. Its artist's songs then, and failing those what you
+                // play most (below). Only with no answer to either is it the connection, and worth waiting for.
+                if (Subsonic.isSubsonic(seed) || Podcasts.isEpisode(seed)) {
+                    // Your server's own songs, and a show isn't an artist: what was answered is all there is.
+                    if (ready.any { it.isNotEmpty() }) break
+                } else {
+                    val theirs = answered("Songs by ${seeds.first().artist}") { sameArtist(seeds.first()) }
+                    if (theirs != null && (theirs.any(::usable) || !failed)) {
+                        Log.i(TAG, "No radio for $seed; ${theirs.size} songs by its artist instead")
+                        ready = listOf(theirs)
+                        break
+                    }
+                }
                 round++
                 Log.i(TAG, "No radio for $seed yet (round $round), asking again shortly")
             }
@@ -171,8 +198,7 @@ internal class QueueRadio(private val scope: CoroutineScope, private val player:
             val radio = withContext(Dispatchers.Default) {
                 QueueEngine.upNext(blended, com.opentune.data.reco.TasteModel.Taste.now(records, likedSongs), queue.takeLast(QueueEngine.ARTIST_GAP))
             }
-            if (!radioWanted(player) || AppSettings.playback.value.recommender != engine ||
-                player.repeatMode != Player.REPEAT_MODE_OFF) return@launch
+            if (!radioWanted(player) || AppSettings.playback.value.recommender != engine) return@launch
             // The queue may have been replaced while the request was out; radio
             // for a track that's no longer last doesn't belong at the end.
             val count = player.mediaItemCount
@@ -201,7 +227,7 @@ internal class QueueRadio(private val scope: CoroutineScope, private val player:
                 )
             }
             if (additions.isEmpty()) {
-                exhaustedSeeds += seed
+                exhaustedSeeds[seed] = SystemClock.elapsedRealtime()
                 return@launch
             }
             val ended = player.playbackState == Player.STATE_ENDED
@@ -215,11 +241,23 @@ internal class QueueRadio(private val scope: CoroutineScope, private val player:
         }
     }
 
+    /** What [ask] gives; null when it fails or takes too long. */
+    private suspend fun answered(what: String, ask: suspend () -> List<Song>): List<Song>? = try {
+        kotlinx.coroutines.withTimeoutOrNull(RADIO_REQUEST_MS) { ask() }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(TAG, "$what failed", e)
+        null
+    }
+
     private companion object {
         const val TAG = "PlaybackService"
         /** Songs a server queue carries on with when it runs out. */
         const val RADIO_FROM_SERVER = 25
         const val RADIO_REQUEST_MS = 12_000L
+        /** How long nothing new after a song is taken to stay so. */
+        const val EXHAUSTED_MS = 2 * 60_000L
         /** Waits before each ask for radio: at once, then twice more if it fails. */
         val RADIO_RETRY_MS = longArrayOf(0L, 3_000L, 10_000L)
     }

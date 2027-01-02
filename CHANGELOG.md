@@ -10,6 +10,8 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
 
 ## [Unreleased]
 
+- A song played from Search no longer ends up alone in the queue. Similar songs follow it even when Repeat was left on
+  from before, and when its radio has nothing for it, songs by its artist or ones you play most do instead.
 - Podcasts and audiobooks have a speed of their own, kept for each show and book. Speeding one up no longer speeds up
   the songs after it, and Remix's speed and pitch no longer change speech.
 - Your listening history isn't cut at 10,000 plays any more. From here on older plays are kept, and All time in

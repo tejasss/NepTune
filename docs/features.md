@@ -82,7 +82,8 @@ Everything NepTune does, in detail. The short version is in the [README](../READ
   its songs' covers as a collage; with fewer, it gets a soft gradient in
   colours picked from its name, so it always looks the same.
 - **Queue and radio.** Autoplay keeps similar songs coming, also after a
-  song you started on its own from Home or search. Shuffle,
+  song you started on its own from Home or search, with Repeat on too. A song
+  with no radio is followed by its artist's songs, or the ones you play most. Shuffle,
   repeat, play next, add to queue, swipe-to-queue on any row, and
   drag-to-reorder in the player's queue. Shuffle, repeat and autoplay
   each feel different under your finger (a riffle, a loop closing, a
