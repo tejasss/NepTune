@@ -224,7 +224,7 @@ fun WrappedScreen(
     LaunchedEffect(since, now, records.isEmpty()) {
         summary = null
         val startedAt = withFrameMillis { it }
-        val snapshot = History.records.value
+        val snapshot = withContext(lookups.work) { History.all() }
         val base = withContext(lookups.work) { Wrapped.summarize(snapshot, since, now) }
         var faces = emptyMap<String, String>()
         coroutineScope {

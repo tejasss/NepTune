@@ -12,12 +12,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -94,12 +98,26 @@ data class ReplaySummary(
     val biggestDay: Pair<Long, Long>? = null,
 )
 
+/** What a play says of its song, without when and where it was played. */
+internal fun PlayRecord.aboutSong() = copy(playedAt = 0, listenedMs = 0, fromAccount = false, device = null)
+
+/** Where [History] puts the plays past its newest [History.MAX_RECORDS]. Used off the main thread, one call at a time. */
+interface PlayArchive {
+    /** Every play in it, newest first. */
+    fun read(): List<PlayRecord>
+    /** Takes [plays] in; one it has already is left as it is. */
+    fun add(plays: List<PlayRecord>)
+    fun clear()
+}
+
 /**
- * Listening history, kept on this device only, in one JSON file. Written by
- * the playback service, read by Home's Recents, the Library and Replay.
+ * Listening history, kept on this device only. The newest plays are in one JSON file and in
+ * [records], which is what nearly everything reads; those before them are in a [PlayArchive], read
+ * only by what counts all of them ([all], [everyPlay]): Replay, Wrapped, smart playlists, the
+ * history page and backups. Written by the playback service.
  */
 object History {
-    /** How many plays the file keeps: the newest. A long import trims the oldest ones out. */
+    /** How many plays [records] and the file keep: the newest. The rest go to the archive. */
     const val MAX_RECORDS = 10_000
     private val json = Json { ignoreUnknownKeys = true }
     private val serializer = ListSerializer(PlayRecord.serializer())
@@ -107,28 +125,137 @@ object History {
     private var file: File? = null
 
     private val _records = MutableStateFlow<List<PlayRecord>>(emptyList())
-    /** Newest first. */
+    /** The newest [MAX_RECORDS], newest first. */
     val records: StateFlow<List<PlayRecord>> = _records.asStateFlow()
 
     private var saved: com.opentune.data.SavedFile? = null
 
     @OptIn(FlowPreview::class)
-    fun init(context: Context) {
+    fun init(context: Context, archive: PlayArchive? = null) {
         val f = File(context.filesDir, "history.json")
         file = f
+        synchronized(archiveLock) { this.archive = archive; archived = null }
+        synchronized(gate) { leaving = Leaving(leaving.clears + 1) }
         val store = com.opentune.data.SavedFile(f, "History").also { saved = it }
         // History that won't read is kept aside, never saved over with an empty list.
-        _records.value = store.read(emptyList()) { json.decodeFromString(serializer, it) }
+        val read = store.read(emptyList()) { json.decodeFromString(serializer, it) }
+        _records.value = emptyList()
+        change { read }
+        // What's in the file is saved already, unless it held more than it should.
+        store.dirty = read.size > MAX_RECORDS
         scope.launch {
-            _records.drop(1).onEach { store.dirty = true }.debounce(1_500).collect { list ->
-                runCatching { store.write(json.encodeToString(serializer, list)) }
+            combine(_records, olderChanged) { _, _ -> }.drop(1).onEach { store.dirty = true }.debounce(1_500).collect {
+                runCatching { store.write(toSave()) }
                     .onFailure { Log.w("History", "Couldn't save history", it) }
             }
         }
     }
 
     /** Saves at once a change still waiting for its save: the app is leaving the screen or closing. */
-    fun flush() { saved?.flushIfDirty { json.encodeToString(serializer, _records.value) } }
+    fun flush() { saved?.flushIfDirty(::toSave) }
+
+    /**
+     * The file's text, once the plays that left it are in the archive. Read before they go there, so
+     * a play moving over just now is in both for a moment rather than in neither; and any the archive
+     * can't take (a full disk, no archive at all) stay in the file.
+     */
+    private fun toSave(): String {
+        val newest = _records.value
+        runCatching { settle() }.onFailure { Log.w("History", "Couldn't put older plays away", it) }
+        return json.encodeToString(serializer, newest + synchronized(gate) { leaving.plays })
+    }
+
+    // ---- The plays before the newest ----
+
+    /** Plays [records] had no room for, on their way to the archive, newest first. */
+    private class Leaving(
+        /** Counts the times the history was emptied, to tell what came before one from what came after. */
+        val clears: Int = 0,
+        /** The archive is to be emptied before these go in. */
+        val emptyFirst: Boolean = false,
+        val plays: List<PlayRecord> = emptyList(),
+    )
+
+    private val gate = Any()
+    private var leaving = Leaving()
+    private val archiveLock = Any()
+    private var archive: PlayArchive? = null
+    /** What's in the archive, once something has asked for it. */
+    private var archived: List<PlayRecord>? = null
+    private val olderChanged = MutableStateFlow(0)
+
+    /** Every change to [records] goes through here: what's past the newest [MAX_RECORDS] leaves for the archive. */
+    private inline fun change(to: (List<PlayRecord>) -> List<PlayRecord>) {
+        while (true) {
+            val before = _records.value
+            val after = to(before)
+            if (after === before) return
+            if (after.size <= MAX_RECORDS) {
+                if (_records.compareAndSet(before, after)) { saved?.dirty = true; return }
+            } else if (_records.compareAndSet(before, after.take(MAX_RECORDS))) {
+                return putAway(after.subList(MAX_RECORDS, after.size).toList())
+            }
+        }
+    }
+
+    private fun putAway(plays: List<PlayRecord>) {
+        if (plays.isEmpty()) return
+        synchronized(gate) { leaving = Leaving(leaving.clears, leaving.emptyFirst, plays + leaving.plays) }
+        saved?.dirty = true
+        olderChanged.update { it + 1 }
+    }
+
+    private fun emptyOlder() {
+        synchronized(gate) { leaving = Leaving(leaving.clears + 1, emptyFirst = true) }
+        saved?.dirty = true
+        olderChanged.update { it + 1 }
+    }
+
+    /** Moves the plays on their way into the archive. */
+    private fun settle() = synchronized(archiveLock) {
+        val to = archive ?: return@synchronized
+        val now = synchronized(gate) { leaving }
+        if (now.emptyFirst) { to.clear(); archived = emptyList() }
+        if (now.plays.isNotEmpty()) {
+            to.add(now.plays)
+            archived = archived?.let { inOrder(now.plays.sortedByDescending { p -> p.playedAt }, it) }
+        }
+        synchronized(gate) {
+            // Emptied again meanwhile: all of it still stands.
+            if (leaving.clears == now.clears) leaving = Leaving(now.clears, plays = leaving.plays.dropLast(now.plays.size))
+        }
+    }
+
+    private fun older(): List<PlayRecord> = synchronized(archiveLock) {
+        val now = synchronized(gate) { leaving }
+        val put = if (now.emptyFirst) emptyList() else archived ?: runCatching {
+            archive?.read().orEmpty()
+                .map { r -> com.opentune.data.library.LibraryStore.artistLine(r.videoId)?.let { widenRecord(r, mapOf(r.videoId to it)) } ?: r }
+                .also { archived = it }
+        }.onFailure { Log.w("History", "Couldn't read older plays", it) }.getOrDefault(emptyList())
+        inOrder(now.plays.sortedByDescending { it.playedAt }, put)
+    }
+
+    /** [newer] and [older] as one list, newest first; a play that's in both is taken once. */
+    private fun inOrder(newer: List<PlayRecord>, older: List<PlayRecord>): List<PlayRecord> {
+        if (newer.isEmpty()) return older
+        if (older.isEmpty()) return newer
+        val from = older.first().playedAt
+        val both = newer.filter { it.playedAt <= from }.mapTo(HashSet()) { it.videoId to it.playedAt }
+        val rest = if (both.isEmpty()) older else older.filterNot { (it.videoId to it.playedAt) in both }
+        return (newer + rest).sortedByDescending { it.playedAt }
+    }
+
+    /** Every play there is, newest first. Reads the archive the first time, so not on the main thread. */
+    fun all(): List<PlayRecord> {
+        // Before the older ones: a play moving over just now is in both, and taken once, rather than in neither.
+        val newest = _records.value
+        return inOrder(newest, older())
+    }
+
+    /** [all], as it changes. The same list as [records] while that holds everything. */
+    val everyPlay: Flow<List<PlayRecord>> = combine(_records, olderChanged) { newest, _ -> inOrder(newest, older()) }
+        .distinctUntilChanged { a, b -> a === b }.flowOn(Dispatchers.IO)
 
     /** Records a listen and returns its key for [updateListened]. */
     fun record(song: Song, listenedMs: Long): Long {
@@ -139,7 +266,7 @@ object History {
         val artist = com.opentune.data.model.fullerArtist(song.artist,
             com.opentune.data.library.LibraryStore.artistLine(song.videoId)) ?: song.artist
         val r = PlayRecord(song.videoId, song.title, artist, song.thumbnailUrl, song.durationText, song.albumName, now, listenedMs, song.isExplicit, song.artistId)
-        _records.update { (listOf(r) + it).take(MAX_RECORDS) }
+        change { listOf(r) + it }
         com.opentune.data.library.LibraryStore.learnArtistLines(mapOf(song.videoId to artist))
         return now
     }
@@ -148,7 +275,7 @@ object History {
     fun applyArtistLines(lines: Map<String, String>) {
         if (lines.isEmpty() || _records.value.isEmpty()) return
         // Atomic: this runs on sync threads while plays are recorded on the main one.
-        _records.update { records -> records.map { widenRecord(it, lines) }.takeIf { it != records } ?: records }
+        change { records -> records.map { widenRecord(it, lines) }.takeIf { it != records } ?: records }
     }
 
     /**
@@ -166,7 +293,7 @@ object History {
             sections.flatMap { it.second }.associate { it.videoId to it.artist })
         val added = accountListens(_records.value, sections, now)
         if (added.isEmpty()) return
-        _records.update { (it + added).sortedByDescending { r -> r.playedAt }.take(MAX_RECORDS) }
+        change { (it + added).sortedByDescending { r -> r.playedAt } }
     }
 
     internal fun accountListens(existing: List<PlayRecord>, sections: List<Pair<String, List<Song>>>, now: Long): List<PlayRecord> {
@@ -200,11 +327,8 @@ object History {
     }
 
     fun updateListened(playedAt: Long, listenedMs: Long) {
-        _records.update { records -> records.map { if (it.playedAt == playedAt) it.copy(listenedMs = listenedMs) else it } }
+        change { records -> records.map { if (it.playedAt == playedAt) it.copy(listenedMs = listenedMs) else it } }
     }
-
-    /** What [addImportedCounted] took, and how many older plays the cap pushed out to keep it. */
-    data class Imported(val added: Int, val trimmed: Int)
 
     /**
      * Brings in plays that happened elsewhere, with the times they happened:
@@ -212,39 +336,24 @@ object History {
      * play already here at that moment, of that song, isn't added again —
      * whichever video the import found it on, however differently the two
      * services name it: importing the same backup twice changes nothing, while
-     * a song heard twice keeps both plays.
+     * a song heard twice keeps both plays. Done as one atomic update, so a play
+     * recorded while the import runs isn't written over. Looks through every play
+     * there is, so not on the main thread.
      *
      * @return how many of [records] were new.
      */
-    fun addImported(records: List<PlayRecord>): Int = addImportedCounted(records).added
-
-    /**
-     * [addImported], also saying how many plays the [MAX_RECORDS] cap dropped to keep the
-     * newest ones. A long imported history can push older plays — the user's own among
-     * them — out of the file, and a run that does should say so rather than look like it
-     * only added.
-     *
-     * [Imported.added] counts the imported plays the file kept once the cap was applied, and
-     * [Imported.trimmed] the plays already here that the cap pushed out for them. Done as one
-     * atomic update, so a play recorded while the import runs isn't written over.
-     */
-    internal fun addImportedCounted(records: List<PlayRecord>): Imported {
-        if (records.isEmpty()) return Imported(0, 0)
-        var result = Imported(0, 0)
-        _records.update { current ->
-            val seen = current.mapTo(HashSet()) { playKey(it) }
+    fun addImported(records: List<PlayRecord>): Int {
+        if (records.isEmpty()) return 0
+        val moments = records.mapTo(HashSet()) { it.playedAt }
+        val before = older().filter { it.playedAt in moments }.map(::playKey)
+        var added = 0
+        change { current ->
+            val seen = current.filter { it.playedAt in moments }.mapTo(HashSet(before)) { playKey(it) }
             val fresh = records.filter { seen.add(playKey(it)) }
-            if (fresh.isEmpty()) {
-                result = Imported(0, 0)
-                return@update current
-            }
-            val kept = (current + fresh).sortedByDescending { it.playedAt }.take(MAX_RECORDS)
-            val keptIds = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<PlayRecord, Boolean>()).apply { addAll(kept) }
-            val freshKept = fresh.count { it in keptIds }
-            result = Imported(added = freshKept, trimmed = current.count { it !in keptIds })
-            kept
+            added = fresh.size
+            if (fresh.isEmpty()) current else (current + fresh).sortedByDescending { it.playedAt }
         }
-        return result
+        return added
     }
 
     /**
@@ -258,21 +367,25 @@ object History {
      */
     fun mergeShared(shared: List<PlayRecord>): Int {
         if (shared.isEmpty()) return 0
+        // One from before the newest may have been taken already and be in the archive.
+        val last = _records.value.takeIf { it.size >= MAX_RECORDS }?.last()?.playedAt
+        val before = if (last != null && shared.any { it.playedAt <= last }) older().map { it.videoId to it.playedAt } else emptyList()
         var added = 0
-        _records.update { current ->
-            val seen = current.mapTo(HashSet()) { it.videoId to it.playedAt }
+        change { current ->
+            val seen = current.mapTo(HashSet(before)) { it.videoId to it.playedAt }
             val fresh = shared.filter { seen.add(it.videoId to it.playedAt) }
             added = fresh.size
-            if (fresh.isEmpty()) return@update current
+            if (fresh.isEmpty()) return@change current
             val day = 86_400_000L
             val echoes = fresh.groupBy { it.videoId }
             val kept = current.filterNot { r -> r.fromAccount && echoes[r.videoId]?.any { kotlin.math.abs(it.playedAt - r.playedAt) < day } == true }
-            (kept + fresh).sortedByDescending { it.playedAt }.take(MAX_RECORDS)
+            (kept + fresh).sortedByDescending { it.playedAt }
         }
         return added
     }
 
     fun clear() {
+        emptyOlder()
         _records.value = emptyList()
     }
 
@@ -329,17 +442,61 @@ object History {
         )
     }
 
+    /** The newest plays, as every version of the app reads them. */
     fun exportJson(): JsonElement = json.encodeToJsonElement(serializer, _records.value)
 
     /**
-     * Replaces this history with a saved file's. The file came from wherever it
+     * The plays before those, packed: each song once, then a line a play. Written out as the newest
+     * are, years of them would be a file of tens of megabytes, and too much for an online backup.
+     */
+    fun exportOlderJson(): JsonElement {
+        val places = LinkedHashMap<PlayRecord, Int>()
+        val plays = StringBuilder()
+        var after = 0L
+        older().forEach { r ->
+            val song = places.getOrPut(r.aboutSong()) { places.size }
+            plays.append(song).append(' ').append(after - r.playedAt).append(' ').append(r.listenedMs).append(if (r.fromAccount) " 1" else " 0")
+            r.device?.let { plays.append(' ').append(it) }
+            plays.append('\n')
+            after = r.playedAt
+        }
+        return json.encodeToJsonElement(OlderPlays.serializer(), OlderPlays(places.keys.toList(), plays.toString()))
+    }
+
+    @Serializable
+    private class OlderPlays(
+        val songs: List<PlayRecord> = emptyList(),
+        /**
+         * "song before listenedMs fromAccount device", newest first: the song by its place in [songs], how long
+         * before the line above it was played (the first: before 1970), and the device only when there is one.
+         */
+        val plays: String = "",
+    )
+
+    /** Puts [exportOlderJson]'s plays behind the ones [importJson] has just put in place. */
+    fun importOlderJson(element: JsonElement) {
+        val read = json.decodeFromJsonElement(OlderPlays.serializer(), element)
+        var playedAt = 0L
+        putAway(read.plays.lineSequence().filter { it.isNotEmpty() }.map { line ->
+            val parts = line.split(' ', limit = 5)
+            playedAt -= parts[1].toLong()
+            read.songs[parts[0].toInt()].copy(
+                playedAt = playedAt, listenedMs = parts[2].toLong(), fromAccount = parts[3] == "1", device = parts.getOrNull(4),
+            )
+        }.toList())
+    }
+
+    /**
+     * Replaces this history, older plays and all, with a saved file's. The file came from wherever it
      * came from — an older build, a sync that wrote one play twice — so a play
      * it holds more than once is taken once, keeping the row that knows the
      * most of the listen.
      */
     fun importJson(element: JsonElement) {
         val read = json.decodeFromJsonElement(serializer, element)
-        _records.value = oneRowForEachPlay(read).sortedByDescending { it.playedAt }.take(MAX_RECORDS)
+        val plays = oneRowForEachPlay(read).sortedByDescending { it.playedAt }
+        emptyOlder()
+        change { plays }
     }
 
     private fun oneRowForEachPlay(list: List<PlayRecord>): List<PlayRecord> {

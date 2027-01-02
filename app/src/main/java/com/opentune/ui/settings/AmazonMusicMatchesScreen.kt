@@ -58,6 +58,8 @@ internal fun AmazonMusicMatchesScreen(contentPadding: PaddingValues, onBack: () 
     BackHandler(onBack = onBack)
     val context = LocalContext.current
     LaunchedEffect(Unit) { AmazonMusicUnmatched.init(context) }
+    // A match looks for its plays among all of them: the older ones are read now, not on the main thread then.
+    LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.opentune.data.history.History.all() } }
     val items by AmazonMusicUnmatched.items.collectAsState()
     var picking by remember { mutableStateOf<AmazonMusicUnmatched.Item?>(null) }
     val item = picking

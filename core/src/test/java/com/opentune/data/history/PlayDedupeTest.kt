@@ -64,39 +64,24 @@ class PlayDedupeTest {
         assertEquals(2, rows.size)
     }
 
-    /**
-     * A history longer than the file keeps says what it dropped, so an import can't take
-     * the user's own older plays away and report only what it added.
-     */
+    /** A history longer than [History.records] holds loses nothing: what doesn't fit is in [History.all]. */
     @Test
-    fun theCapSaysHowManyOlderPlaysItDropped() {
+    fun anImportPastTheNewestKeepsTheOlderPlays() {
         History.clear()
         // Two of the user's own plays, older than anything the import brings.
         History.addImported(listOf(play("own1", "Own 1", at = 1_000L), play("own2", "Own 2", at = 2_000L)))
-        val many = (0 until History.MAX_RECORDS).map { i ->
-            play("video$i", "Song $i", "An Act", at = 1_500_000_000_000L + i)
-        }
-        val taken = History.addImportedCounted(many)
-        assertEquals(History.MAX_RECORDS, taken.added)
-        assertEquals(2, taken.trimmed)
-        assertEquals(History.MAX_RECORDS, History.records.value.size)
-        // The newest are what the file keeps.
-        assertEquals(many.last().playedAt, History.records.value.first().playedAt)
-    }
-
-    /** What an import says it added is what the file kept after the cap, not what it offered. */
-    @Test
-    fun anImportLongerThanTheCapCountsOnlyWhatStays() {
-        History.clear()
         val many = (0 until History.MAX_RECORDS + 2).map { i ->
             play("video$i", "Song $i", "An Act", at = 1_500_000_000_000L + i)
         }
-        val taken = History.addImportedCounted(many)
-        assertEquals(History.MAX_RECORDS, taken.added)
-        assertEquals(0, taken.trimmed)
-        // The same plays again: the two that never fit are no more new than the rest.
-        assertEquals(History.Imported(0, 0), History.addImportedCounted(many))
+        assertEquals(many.size, History.addImported(many))
         assertEquals(History.MAX_RECORDS, History.records.value.size)
+        // The newest are the ones at hand.
+        assertEquals(many.last().playedAt, History.records.value.first().playedAt)
+        assertEquals(many.map { it.playedAt }.reversed() + listOf(2_000L, 1_000L), History.all().map { it.playedAt })
+        // The same plays again: the ones put away are no more new than the rest.
+        assertEquals(0, History.addImported(many))
+        History.clear()
+        assertEquals(emptyList<PlayRecord>(), History.all())
     }
 
     /** An import says how many plays it took; a second one of the same reads takes none. */

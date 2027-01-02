@@ -50,7 +50,9 @@ import com.opentune.ui.components.SheetTone
 import com.opentune.ui.theme.AppIcons
 import com.opentune.ui.theme.AppShapes
 import com.opentune.ui.theme.Text
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** "5 minutes ago", in the phone's language. */
 internal fun ago(at: Long): String = DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
@@ -204,7 +206,11 @@ fun RestoreCodeDialog(onDismiss: () -> Unit) {
                 if (code == null) problem = Tr.t("That isn't a whole code. It's 20 letters and digits, with no I, O, 0 or 1.")
                 else scope.launch {
                     when (val f = OnlineBackup.find(code)) {
-                        is Found.Copy -> copy = f
+                        is Found.Copy -> {
+                            // Restoring keeps what's here until it has worked: the older plays are read now, not on the main thread then.
+                            withContext(Dispatchers.IO) { com.opentune.data.history.History.all() }
+                            copy = f
+                        }
                         Found.Nothing -> problem = Tr.t("There's no backup under that code. Check it, letter by letter.")
                         Found.NoAnswer -> problem = failure(Saved.NO_ANSWER)
                         Found.Broken -> problem = Tr.t("That backup can't be opened. A newer version of NepTune may have made it.")

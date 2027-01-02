@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import com.opentune.data.amazon.AmazonMusicImport
 import com.opentune.data.amazon.AmazonMusicMatches
 import com.opentune.data.amazon.AmazonMusicUnmatched
-import com.opentune.data.history.History
 import com.opentune.i18n.Tr
 import com.opentune.ui.components.GroupCard
 import com.opentune.ui.components.GroupLabel
@@ -160,15 +159,6 @@ internal fun AmazonMusicImportScreen(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         IMPORTED.forEach { Text("•  $it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp)) }
-                        Text(
-                            Tr.f(
-                                "Your listening history keeps its newest {0} plays, so a longer Amazon history can drop older plays, including ones already here.",
-                                number(History.MAX_RECORDS),
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 10.dp),
-                        )
                     }
                 }
             }
@@ -346,15 +336,6 @@ private fun ImportSummary(summary: AmazonMusicImport.Summary, onOpenMatches: () 
         Text(
             if (summary.skipped == 1) Tr.t("1 one-word title was left alone: on its own it finds covers, not the song.")
             else Tr.f("{0} one-word titles were left alone: on their own they find covers, not the song.", number(summary.skipped)),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 10.dp),
-        )
-    }
-    if (summary.playsTrimmed > 0) {
-        Text(
-            if (summary.playsTrimmed == 1) Tr.f("1 older play was dropped: your history keeps its newest {0}.", number(History.MAX_RECORDS))
-            else Tr.f("{0} older plays were dropped: your history keeps its newest {1}.", number(summary.playsTrimmed), number(History.MAX_RECORDS)),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 10.dp),

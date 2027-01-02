@@ -23,6 +23,8 @@ object Backup {
     private val parts = listOf(
         Part("settings", { AppSettings.exportJson() }, { AppSettings.importJson(it) }),
         Part("history", { History.exportJson() }, { History.importJson(it) }),
+        // After "history", which starts the history over. Versions that don't know it restore the newest plays.
+        Part("olderHistory", { History.exportOlderJson() }, { History.importOlderJson(it) }),
         Part("library", { LibraryStore.exportJson() }, { LibraryStore.importJson(it) }),
         Part("podcasts", { Podcasts.exportJson() }, { Podcasts.importJson(it) }),
         Part("followedArtists", { NewReleases.exportJson() }, { NewReleases.importJson(it) }),

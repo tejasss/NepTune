@@ -652,6 +652,8 @@ private fun settingsSections(
             runCatching {
                 withContext(Dispatchers.IO) {
                     val input = context.contentResolver.openInputStream(uri) ?: error("the file couldn't be opened")
+                    // Restoring keeps what's here until it has worked: the older plays are read now, not on the main thread then.
+                    com.opentune.data.history.History.all()
                     com.opentune.data.Backup.read(input.use { it.readBytes().decodeToString() })
                 }
             }.onSuccess { pendingBackup = it }

@@ -36,6 +36,8 @@ class LibraryTilesScreenshotTest {
 
     private fun playlists() {
         LibraryStore.init(ApplicationProvider.getApplicationContext())
+        // Plays another test left behind bring Recently played, with a "Show all" of its own.
+        com.opentune.data.history.History.clear()
         listOf("Lub", "Old Hindi Romantic Songs", "Throwback Workout", "Late night drive", "Punjabi hits", "Ghazals").forEachIndexed { i, name ->
             LibraryStore.createPlaylist(name, Song("v$i", "Song $i", "Artist $i", null))
         }

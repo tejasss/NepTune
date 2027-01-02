@@ -15,7 +15,7 @@ class BackupRulesTest {
     }
     private val large = listOf("downloads", "library-artwork", "library-cache", "lyrics-cache", "music-folder-art").map { "file:$it" }
     private val signIns = listOf("account", "lastfm", "listenbrainz", "subsonic", "telegram", "discord", "audio_addons").map { "sharedpref:$it.xml" } + "root:app_webview"
-    private val kept = listOf("library.json", "history.json", "taste_matches.json", "podcasts.json", "followed-artists.json", "radio.json").map { "file:$it" }
+    private val kept = listOf("library.json", "history.json", "history-older.db", "taste_matches.json", "podcasts.json", "followed-artists.json", "radio.json").map { "file:$it" }
 
     @Test fun theBackupStaysSmallKeepsWhatMattersAndNoSignIns() {
         for (rules in listOf(excluded("backup_rules.xml", "full-backup-content"), excluded("data_extraction_rules.xml", "cloud-backup"))) {

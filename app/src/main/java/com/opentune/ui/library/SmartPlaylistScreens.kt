@@ -129,7 +129,7 @@ private fun rememberSmartFacts(): SmartPlaylists.Facts? {
         val finished = Downloads.entries
             .map { all -> all.filterValues { it.state == com.opentune.data.download.DownloadState.DONE } }
             .distinctUntilChanged()
-        combine(History.records, LibraryStore.liked, finished, LibraryStore.playlists) { h, l, d, p ->
+        combine(History.everyPlay, LibraryStore.liked, finished, LibraryStore.playlists) { h, l, d, p ->
             SmartPlaylists.Facts(h, l, d, p)
         }
     }

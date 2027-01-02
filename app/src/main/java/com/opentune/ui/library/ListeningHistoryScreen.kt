@@ -22,7 +22,7 @@ import com.opentune.ui.components.SongListItem
  */
 @Composable
 fun ListeningHistoryScreen(contentPadding: PaddingValues, actions: SongActions, onBack: () -> Unit) {
-    val records by History.records.collectAsState()
+    val records by History.everyPlay.collectAsState(History.records.value)
     // Each song once, at its latest play — like the account's own history —
     // instead of a row for every single play.
     // Sorted over the whole history, so off the main thread, and kept as Home keeps its rows (see

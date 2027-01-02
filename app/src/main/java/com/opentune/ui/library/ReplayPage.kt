@@ -103,6 +103,19 @@ import com.opentune.ui.wrapped.wash
 private const val SONGS_SHOWN = 5
 
 /**
+ * [range] counted from every play there is, when it reaches back past [newest], the plays kept at
+ * hand; null when it doesn't, and until it's been counted, off the main thread.
+ */
+@Composable
+private fun rememberWholeReplay(newest: List<com.opentune.data.history.PlayRecord>, range: ReplayRange): ReplaySummary? {
+    val reaches = newest.size >= History.MAX_RECORDS && newest.last().playedAt > range.since()
+    val counted = androidx.compose.runtime.produceState<Pair<ReplayRange, ReplaySummary>?>(null, newest, range) {
+        if (reaches) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { range to History.replay(History.all(), range.since()) }
+    }
+    return counted.value?.takeIf { reaches && it.first == range }?.second
+}
+
+/**
  * Replay: what you played this week, month or year, or ever, counted from the listens kept on
  * this device. The head takes its colour from the period's top cover; under the numbers, the
  * story to play, then the top songs, artists and albums with their art, and when you listen.
@@ -113,7 +126,8 @@ fun ReplayScreen(contentPadding: PaddingValues, actions: SongActions, onBack: ()
     val ui by AppSettings.ui.collectAsState()
     val still = ui.reduceAnimation
     var range by rememberSaveable { mutableStateOf(ReplayRange.YEAR) }
-    val summary = remember(records, range) { History.replay(records, range.since()) }
+    val newest = remember(records, range) { History.replay(records, range.since()) }
+    val summary = rememberWholeReplay(records, range) ?: newest
     // The artists with their own photos once they're found, as in the story.
     val shown = rememberArtistFaces(summary)
     val topSongs = remember(summary) { summary.topSongs.mapNotNull { it.song } }
