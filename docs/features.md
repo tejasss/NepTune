@@ -145,7 +145,8 @@ Everything NepTune does, in detail. The short version is in the [README](../READ
   pages with every episode. Subscribe to shows (kept on the phone, no
   account needed) to see their newest episodes up top. Episodes pick up
   where you stopped, with "Continue listening" for the ones in progress
-  and a played mark for the ones finished.
+  and a played mark for the ones finished. Each show keeps its own speed, as
+  each audiobook does, apart from the songs'.
 - **Internet radio.** 50,000+ live stations from
   [Radio Browser](https://www.radio-browser.info), the free community
   directory: stations near you, your country's most played, worldwide
@@ -314,6 +315,8 @@ Everything NepTune does, in detail. The short version is in the [README](../READ
   songs come from (played, liked, downloaded or all), how often and how
   lately they were played, liked, downloaded or lossless only, one artist,
   the order and how many. Save as playlist keeps a copy as it is now.
+- **Every play kept.** Your listening history has no limit: Replay, Wrapped
+  and smart playlists count all of it, and backups carry it.
 - **Replay:** top songs, artists and albums from this device's history,
   plus plays shared by your linked computer (Your devices › Share plays
   between my devices). The desktop and web player have a Replay page too.
@@ -363,8 +366,11 @@ Everything NepTune does, in detail. The short version is in the [README](../READ
   you (Daily Mixes, Discover Weekly, Release Radar), found on YouTube
   Music. Plays aren't sent to Spotify, since the music streams from
   YouTube Music, not Spotify.
-- **Last.fm scrobbling** (optional), with your own free Last.fm API key.
-  The password is only used once to get a session and isn't stored.
+- **Last.fm scrobbling** (optional). Sign in with your Last.fm username and
+  password; the password is only used once to get a session and isn't stored.
+  Needs a build made with NepTune's Last.fm keys (see
+  [service integrations](service-integrations.md)); without them the app says
+  sign-in isn't available.
 - **Import playlists.** Settings › Import a playlist takes:
   - a **YouTube Music or YouTube playlist link**, read in full however long
     it is, and saved as a playlist on the phone (or played straight away);
@@ -498,6 +504,12 @@ Everything NepTune does, in detail. The short version is in the [README](../READ
   styles (Fluid, Karaoke, Focus zoom and Minimal), a per-song timing
   offset, adjustable text size, left or centred lines, an optional glow on
   the sung line, and lyrics saved with downloads so they work offline.
+- **Translated and romanized lyrics.** Translate in the lyrics puts a
+  translation under every line, in any of 78 languages, from Google
+  Translate's public service with no key or account; only the lines
+  themselves are sent. A translated song is kept on the phone and opens that
+  way next time, offline too. Songs in Japanese, Korean, Hindi and other
+  scripts can show how each line is said in Latin letters (Android 10 and newer).
 - **Lyric cards.** The quote button in the lyrics opens a sheet where you
   pick up to five lines and share them as a picture: over the blurred
   cover, in the cover's colour, or on a light page.
@@ -592,5 +604,3 @@ web player's token for your own Spotify sign-in, as do the Spotify
 playlists in Library and the personal Spotify suggestions; Spotify's
 terms don't allow that use, so it stays off
 until you connect Spotify yourself.
-
-Not built yet: lyric translation.

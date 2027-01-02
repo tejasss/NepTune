@@ -10,6 +10,11 @@ wrote one (`scripts/gen-changelog-notes.sh`), then moves it into that version's 
 
 ## [Unreleased]
 
+- Podcasts and audiobooks have a speed of their own, kept for each show and book. Speeding one up no longer speeds up
+  the songs after it, and Remix's speed and pitch no longer change speech.
+- Your listening history isn't cut at 10,000 plays any more. From here on older plays are kept, and All time in
+  Replay and Wrapped, smart playlists and backups count them. Plays already dropped can't be brought back.
+
 ## [1.14.1] - 2027-01-01
 
 - Shuffling a long playlist the first time it's opened takes in all of it. It starts at once as before, and the songs
