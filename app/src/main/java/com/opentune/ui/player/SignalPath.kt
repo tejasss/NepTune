@@ -81,7 +81,7 @@ fun SignalPathDialog(format: AudioFormatInfo?, onDismiss: () -> Unit, song: com.
     val context = LocalContext.current
     val am = remember { context.getSystemService(AudioManager::class.java) }
     val eq by AppSettings.equalizer.collectAsState()
-    val sound by AppSettings.sound.collectAsState()
+    val sound by com.opentune.playback.ItemSound.changes.collectAsState(com.opentune.playback.ItemSound.now)
     val pb by AppSettings.playback.collectAsState()
     val source by NerdStats.playbackSource.collectAsState()
     val addons by com.opentune.data.addons.AddonStore.addons.collectAsState()

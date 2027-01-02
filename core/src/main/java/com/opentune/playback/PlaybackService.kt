@@ -610,7 +610,16 @@ class PlaybackService : MediaLibraryService() {
     private fun startEffects(player: ExoPlayer): SoundEffects {
         val effects = SoundEffects(player)
         soundEffects = effects
-        scope.launch { AppSettings.sound.collect(effects::apply) }
+        // Said as the item changes, not after, so an episode's first words aren't at the last song's speed.
+        fun playing(item: MediaItem?) { ItemSound.playing.value = item?.toSong()?.let(ItemSound::speechKey) }
+        playing(player.currentMediaItem)
+        player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                playing(mediaItem)
+                effects.apply(ItemSound.now)
+            }
+        })
+        scope.launch { ItemSound.changes.collect(effects::apply) }
         scope.launch {
             combine(AppSettings.equalizer, AppSettings.sound, AppSettings.playback, BitPerfectUsb.status, outputs.volumeTick) { eq, sound, pb, bp, _ ->
                 // Bit-perfect means nothing but the volume touches the samples.
@@ -813,6 +822,7 @@ class PlaybackService : MediaLibraryService() {
                 }
             },
             held = { castMirror?.active == true },
+            sameTempo = { a, b -> ItemSound.tempoOf(a.toSong()) == ItemSound.tempoOf(b.toSong()) },
         ).also { it.start() }
     }
 

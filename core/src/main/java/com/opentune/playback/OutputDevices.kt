@@ -60,7 +60,7 @@ internal class OutputDevices(
         scope.launch {
             // Speed or pitch moved off normal (or back), skip silence turned on or off: the output is
             // set up again, so the song changes over at once rather than at the next.
-            combine(AppSettings.sound, AppSettings.playback, com.opentune.playback.pace.PaceMode.on) { _, _, _ -> stretching() }
+            combine(ItemSound.changes, AppSettings.playback, com.opentune.playback.pace.PaceMode.on) { _, _, _ -> stretching() }
                 .distinctUntilChanged().drop(1).collect { rebuildOutput() }
         }
         context.registerReceiver(volumeReceiver, IntentFilter("android.media.VOLUME_CHANGED_ACTION"), VOLUME_RECEIVER_FLAGS)
@@ -218,7 +218,7 @@ internal class OutputDevices(
         if (reopen && (changed || mode != com.opentune.data.settings.BitPerfectOutput.OFF)) reopenOutput(player)
     }
 
-    fun stretching(): Boolean = isStretched(AppSettings.sound.value, AppSettings.playback.value.skipSilence) ||
+    fun stretching(): Boolean = isStretched(ItemSound.now, AppSettings.playback.value.skipSilence) ||
         // For as long as it's on, so the output isn't set up again with every song that needs no bending.
         com.opentune.playback.pace.PaceMode.on.value
 

@@ -36,14 +36,17 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import com.opentune.ui.theme.AppIcons
+import com.opentune.data.podcasts.Podcasts
 
 /**
  * Speed, pitch, reverb and bass, with one-tap presets. Changes apply live;
  * they're kept across restarts, and the player shows a pill while any are on.
+ * With [speech] playing, which has a speed of its own ([PlaybackSpeedSheet]) and its own
+ * pitch, those two aren't offered: they'd change nothing that's heard.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun RemixSheet(onDismiss: () -> Unit) {
+fun RemixSheet(onDismiss: () -> Unit, speech: Boolean = false) {
     val sound by AppSettings.sound.collectAsState()
     val reverbAvailable by SoundEffects.reverbAvailable.collectAsState()
     var linked by rememberSaveable { mutableStateOf(sound.speed == sound.pitch) }
@@ -80,21 +83,28 @@ fun RemixSheet(onDismiss: () -> Unit) {
                 }
             }
 
-            ValueSlider("Speed", sound.speed, 0.5f..2f, format = { "%.2f×".format(it) }) { v ->
-                AppSettings.updateSound { if (linked) it.copy(speed = v, pitch = v) else it.copy(speed = v) }
-            }
-            ValueSlider("Pitch", sound.pitch, 0.5f..2f, format = { semitones(it) }) { v ->
-                AppSettings.updateSound { if (linked) it.copy(speed = v, pitch = v) else it.copy(pitch = v) }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Link pitch to speed", style = MaterialTheme.typography.bodyLarge)
-                    Text("Like a turntable: slower sounds deeper", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (speech) {
+                Text(
+                    "Speed and pitch here are for songs. Podcasts and audiobooks have their own speed, under Playback speed.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                ValueSlider("Speed", sound.speed, 0.5f..2f, format = { "%.2f×".format(it) }) { v ->
+                    AppSettings.updateSound { if (linked) it.copy(speed = v, pitch = v) else it.copy(speed = v) }
                 }
-                Switch(linked, onCheckedChange = { on ->
-                    linked = on
-                    if (on) AppSettings.updateSound { it.copy(pitch = it.speed) }
-                })
+                ValueSlider("Pitch", sound.pitch, 0.5f..2f, format = { semitones(it) }) { v ->
+                    AppSettings.updateSound { if (linked) it.copy(speed = v, pitch = v) else it.copy(pitch = v) }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Link pitch to speed", style = MaterialTheme.typography.bodyLarge)
+                        Text("Like a turntable: slower sounds deeper", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(linked, onCheckedChange = { on ->
+                        linked = on
+                        if (on) AppSettings.updateSound { it.copy(pitch = it.speed) }
+                    })
+                }
             }
 
             Text("Reverb", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
@@ -185,22 +195,23 @@ private fun Unsupported(text: String) {
 }
 
 /**
- * Fast playback speed picker for podcasts and spoken audio: one-tap speed
- * presets (0.75x to 2x) and a fine-tune slider. Changes apply live to Media3/ExoPlayer.
+ * The speed of the podcast or audiobook kept under [key] (see [com.opentune.playback.ItemSound]),
+ * for all its episodes or chapters and nothing else: one-tap presets (0.75x to 2x) and a
+ * fine-tune slider. Changes are heard at once.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun PlaybackSpeedSheet(onDismiss: () -> Unit) {
-    val sound by AppSettings.sound.collectAsState()
+fun PlaybackSpeedSheet(key: String, onDismiss: () -> Unit) {
+    val speed = Podcasts.speeds.collectAsState().value[key] ?: 1f
     val presets = listOf(0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 
     FloatingCard(
         onDismiss = onDismiss,
         title = "Playback speed",
         icon = ImageVector.vectorResource(AppIcons.Speed),
-        subtitle = "%.2f×".format(sound.speed),
+        subtitle = "%.2f×".format(speed),
         actions = {
-            SheetButton("Reset", onClick = { AppSettings.updateSound { it.copy(speed = 1f) } }, modifier = Modifier.weight(1f), enabled = sound.speed != 1f)
+            SheetButton("Reset", onClick = { Podcasts.setSpeed(key, 1f) }, modifier = Modifier.weight(1f), enabled = speed != 1f)
             SheetButton("Done", onClick = onDismiss, modifier = Modifier.weight(1f), tone = SheetTone.Primary, closes = true)
         },
     ) {
@@ -210,18 +221,16 @@ fun PlaybackSpeedSheet(onDismiss: () -> Unit) {
         ) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 presets.forEach { s ->
-                    val selected = kotlin.math.abs(sound.speed - s) < 0.02f
+                    val selected = kotlin.math.abs(speed - s) < 0.02f
                     FilterChip(
                         selected = selected,
-                        onClick = { AppSettings.updateSound { it.copy(speed = s) } },
+                        onClick = { Podcasts.setSpeed(key, s) },
                         label = { Text(if (s == 1f) "1× (Normal)" else "${s}×".replace(".0×", "×")) },
                     )
                 }
             }
 
-            ValueSlider("Fine tune", sound.speed, 0.5f..2.5f, format = { "%.2f×".format(it) }) { v ->
-                AppSettings.updateSound { it.copy(speed = v) }
-            }
+            ValueSlider("Fine tune", speed, 0.5f..2.5f, format = { "%.2f×".format(it) }) { v -> Podcasts.setSpeed(key, v) }
         }
     }
 }

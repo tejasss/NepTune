@@ -50,6 +50,7 @@ object Podcasts {
         val progress: List<Progress> = emptyList(),
         /** How often each topic chip was picked. */
         val topics: Map<String, Int> = emptyMap(),
+        val speeds: Map<String, Float> = emptyMap(),
     )
 
     data class Home(
@@ -77,6 +78,7 @@ object Podcasts {
         runCatching { json.decodeFromString(Saved.serializer(), f.readText()) }.getOrNull()?.let { s ->
             _subscriptions.value = s.shows
             _topicUse.value = s.topics
+            _speeds.value = s.speeds
             _progress.value = s.progress.associateBy { it.episode.videoId }
         }
     }
@@ -104,6 +106,18 @@ object Podcasts {
     fun setSubscribed(show: PodcastShow, on: Boolean) {
         _subscriptions.value = if (on) listOf(show.copy(description = null)) + _subscriptions.value.filterNot { it.browseId == show.browseId }
         else _subscriptions.value.filterNot { it.browseId == show.browseId }
+        save()
+    }
+
+    // ---- Speed ---------------------------------------------------------------
+
+    private val _speeds = MutableStateFlow<Map<String, Float>>(emptyMap())
+    /** The speed chosen for each podcast and audiobook, by [com.opentune.playback.ItemSound.speechKey]; one that isn't here plays at normal speed. */
+    val speeds: StateFlow<Map<String, Float>> = _speeds.asStateFlow()
+
+    fun setSpeed(key: String, speed: Float) {
+        if ((_speeds.value[key] ?: 1f) == speed) return
+        _speeds.value = if (speed == 1f) _speeds.value - key else _speeds.value + (key to speed)
         save()
     }
 
@@ -301,25 +315,38 @@ object Podcasts {
     }
 
     fun exportJson(): JsonElement =
-        json.encodeToJsonElement(Saved.serializer(), Saved(_subscriptions.value, _progress.value.values.toList(), _topicUse.value))
+        json.encodeToJsonElement(Saved.serializer(), saved())
 
-    /** Replaces the shows, places and topics with a backup's. */
+    private fun saved() = Saved(_subscriptions.value, _progress.value.values.toList(), _topicUse.value, _speeds.value)
+
+    /** Replaces the shows, places, topics and speeds with a backup's. */
     fun importJson(element: JsonElement) {
         val s = json.decodeFromJsonElement(Saved.serializer(), element)
         _subscriptions.value = s.shows
         _topicUse.value = s.topics
+        _speeds.value = s.speeds
         _progress.value = s.progress.associateBy { it.episode.videoId }
         save()
     }
 
+    private val saving = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val saveLock = Any()
+
+    /**
+     * One save at a time, each of everything as it is then, and no more than one waiting: a speed
+     * dragged along its slider asks for dozens a second, and two at once would write over each other.
+     */
     private fun save() {
         val f = file ?: return
-        val saved = Saved(_subscriptions.value, _progress.value.values.toList(), _topicUse.value)
+        if (saving.getAndSet(true)) return
         scope.launch {
-            runCatching {
-                val tmp = File(f.parentFile, "${f.name}.tmp")
-                tmp.writeText(json.encodeToString(Saved.serializer(), saved))
-                tmp.renameTo(f)
+            synchronized(saveLock) {
+                saving.set(false)
+                runCatching {
+                    val tmp = File(f.parentFile, "${f.name}.tmp")
+                    tmp.writeText(json.encodeToString(Saved.serializer(), saved()))
+                    tmp.renameTo(f)
+                }
             }
         }
     }

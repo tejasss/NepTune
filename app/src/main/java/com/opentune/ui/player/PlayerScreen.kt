@@ -428,10 +428,10 @@ fun PlayerLayout(
     val current = state.song
     val theme = state.theme
     val sound = state.sound
-    val isEpisode = remember(current.videoId) {
-        com.opentune.data.podcasts.Podcasts.isEpisode(current.videoId) || com.opentune.data.podcasts.PodcastFeeds.isFeedEpisode(current.videoId) ||
-                com.opentune.data.audiobooks.Audiobooks.isChapter(current.videoId)
-    }
+    // A podcast or an audiobook, and what its own speed is kept under.
+    val speechKey = remember(current.videoId) { com.opentune.playback.ItemSound.speechKey(current) }
+    val isEpisode = speechKey != null
+    val speechSpeed = com.opentune.data.podcasts.Podcasts.speeds.collectAsState().value[speechKey] ?: 1f
 
     var paneName by rememberSaveable { mutableStateOf(if (initialLyrics) Pane.LYRICS.name else Pane.COVER.name) }
     val pane = Pane.valueOf(paneName)
@@ -960,8 +960,8 @@ fun PlayerLayout(
                             onClick = { showSpeed = true },
                             label = {
                                 Text(
-                                    if (sound.speed == 1f) "Speed: 1×" else "Speed: %.2f×".format(
-                                        sound.speed
+                                    if (speechSpeed == 1f) "Speed: 1×" else "Speed: %.2f×".format(
+                                        speechSpeed
                                     )
                                 )
                             },
@@ -973,9 +973,9 @@ fun PlayerLayout(
                                 )
                             },
                             colors = AssistChipDefaults.assistChipColors(
-                                containerColor = if (sound.speed != 1f) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                labelColor = if (sound.speed != 1f) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                                leadingIconContentColor = if (sound.speed != 1f) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                containerColor = if (speechSpeed != 1f) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                labelColor = if (speechSpeed != 1f) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                leadingIconContentColor = if (speechSpeed != 1f) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                             ),
                         )
                     } else if (normal) {
@@ -2649,8 +2649,8 @@ fun PlayerLayout(
                         .background(Color.Black)
                 )
             }
-            if (showRemix) RemixSheet(onDismiss = { showRemix = false })
-            if (showSpeed) PlaybackSpeedSheet(onDismiss = { showSpeed = false })
+            if (showRemix) RemixSheet(onDismiss = { showRemix = false }, speech = isEpisode)
+            if (showSpeed && speechKey != null) PlaybackSpeedSheet(speechKey, onDismiss = { showSpeed = false })
             if (showOutput) com.opentune.ui.cast.AudioOutputSheet(
                 onDismiss = { showOutput = false },
                 onCast = { showOutput = false; showCast = true },
@@ -2749,7 +2749,7 @@ fun PlayerLayout(
                         ) { close(); actions.openEqualizer() }
                         if (isEpisode) MenuRow(
                             ImageVector.vectorResource(AppIcons.Speed),
-                            if (sound.speed != 1f) "Playback speed (%.2f×)".format(sound.speed) else "Playback speed"
+                            if (speechSpeed != 1f) "Playback speed (%.2f×)".format(speechSpeed) else "Playback speed"
                         ) { close(); showSpeed = true }
                         MenuRow(
                             ImageVector.vectorResource(AppIcons.GraphicEq),

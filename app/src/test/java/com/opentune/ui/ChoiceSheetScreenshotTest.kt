@@ -209,6 +209,29 @@ class ChoiceSheetScreenshotTest {
         save("remix_sheet")
     }
 
+    /** A podcast's speed changes that show's only, and Remix doesn't offer it a speed that wouldn't be heard. */
+    @Test fun speechSpeed() {
+        val podcasts = com.opentune.data.podcasts.Podcasts
+        val before = com.opentune.data.settings.AppSettings.sound.value
+        try {
+            show { com.opentune.ui.player.PlaybackSpeedSheet("show:the daily", onDismiss = {}) }
+            compose.onNodeWithText("1.5×").performClick()
+            compose.waitForIdle()
+            save("speech_speed_sheet")
+            assertEquals(mapOf("show:the daily" to 1.5f), podcasts.speeds.value)
+            assertEquals(before, com.opentune.data.settings.AppSettings.sound.value)
+        } finally {
+            podcasts.setSpeed("show:the daily", 1f)
+        }
+    }
+
+    @Test fun remixForSpeech() {
+        show { RemixSheet(onDismiss = {}, speech = true) }
+        save("remix_sheet_speech")
+        compose.onNodeWithText("Link pitch to speed").assertDoesNotExist()
+        compose.onNodeWithText("Bass boost").assertExists()
+    }
+
     /** The song menu opens at half height, and dragging its top takes it up. */
     @Test fun songMenuOpensFull() {
         com.opentune.data.library.LibraryStore.init(compose.activity)

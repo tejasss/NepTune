@@ -81,6 +81,8 @@ internal class Crossfade(
      * played the last.
      */
     private val held: () -> Boolean = { false },
+    /** Whether two items play at the same speed and pitch; a podcast has its own (see [ItemSound]). */
+    private val sameTempo: (MediaItem, MediaItem) -> Boolean = { _, _ -> true },
 ) {
     /**
      * A second player and what to do when it's finished with. [level] gives it the
@@ -279,6 +281,8 @@ internal class Crossfade(
         val next = main.getMediaItemAt(nextIndex)
         // One album played in its order runs on as recorded.
         if (albumGuarded(main.currentMediaItemIndex, nextIndex)) return POLL_MS
+        // The two players blend at one tempo: a song and a podcast at its own speed follow on plainly.
+        if (!sameTempo(item, next)) return POLL_MS
         // Planned again if the next song changes (the queue was edited).
         val planKey = Triple(key.first, key.second, next.mediaId)
         if (planFor != planKey) {
@@ -373,6 +377,7 @@ internal class Crossfade(
         if (target == from || target !in 0 until main.mediaItemCount) return false
         if (albumGuarded(from, target)) return false
         val item = main.currentMediaItem ?: return false
+        if (!sameTempo(item, main.getMediaItemAt(target))) return false
         val now = main.currentPosition
         val length = lengthMs.coerceIn(MIN_SKIP_BLEND_MS, MAX_SKIP_BLEND_MS)
         planning?.cancel()
